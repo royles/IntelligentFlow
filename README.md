@@ -81,7 +81,7 @@ The settings that matter most:
 | `INTELLIGENTFLOW_RECONCILE_SECONDS` | Seconds between health and drift checks (default 300, 0 off). |
 | `INTELLIGENTFLOW_AUTO_CONNECT` | `on` applies ready MCP tool links without waiting for an admin. Default `off`. |
 | `INTELLIGENTFLOW_AUTO_PEERS` | Share the registry with every service that keeps a list of peers, on each check. Default `on`. |
-| `INTELLIGENTFLOW_AUTO_REPAIR` | Repair broken links and rotate expiring tokens on each check. Default `on`. |
+| `INTELLIGENTFLOW_AUTO_REPAIR` | Rotate expiring tokens, and repair MCP tool links broken in a way a new token or server entry fixes (revoked token, deleted entry, refused credentials). Links broken because one service cannot reach the other are only re-checked. A failed repair is not retried for 30 minutes. Default `on`. |
 | `INTELLIGENTFLOW_DATA_DIR` | Where the SQLite database and model settings are kept. Default `data/`. |
 
 Do not commit `.env`; it is in `.gitignore`.
@@ -125,6 +125,7 @@ Rebuild the committed UI when you are done: `cd frontend && npm run build`.
 Things to know on Cloudera AI:
 
 - **Applications call each other through the workspace's application URLs.** The hub, and AgentFlow calling DocFlow's MCP endpoint, make server-to-server requests that carry no Cloudera AI browser session. Turn on **Allow unauthenticated access** in each Flow application's settings so those requests reach the app; each app still requires its own sign-in or bearer token, and the hub only ever uses tokens.
+- **AgentFlow must reach the other applications itself.** Checking an MCP tool link asks AgentFlow to connect to DocFlow's or ChartFlow's `/mcp` URL from where AgentFlow runs. A link that says *AgentFlow did not finish testing … within 60s* or *MCP server … did not answer* means that connection is not getting through: check that every application has **Allow unauthenticated access** on, that it is running the current version (its `/.well-known/flow-service.json` should answer), and that applications in this workspace can reach each other's URLs. These links are re-checked on every pass and recover on their own; repairing them would not help.
 - **Application URLs often resolve to private addresses** inside the workspace. That is expected: AgentFlow uses whatever MCP URL it is given. The hub only warns about private URLs for a service whose manifest sets `constraints.private_mcp_urls` to `false`.
 - **MCP host checks**: on Cloudera AI the MCP endpoint accepts the platform-assigned hostname unless `INTELLIGENTFLOW_MCP_ALLOWED_HOSTS` is set; loopback and `CDSW_MASTER_IP` stay allowed. The hub does not use `cdsw.workers`.
 - Use a single application instance per data directory.
