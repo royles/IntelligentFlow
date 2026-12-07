@@ -9,6 +9,9 @@ A link has a kind, a provider and a consumer:
   settings and tested. The provider is the hub itself (`hub`).
 - `flow`: a blueprint flow is created in an AgentFlow, using tools from its `mcp_tools`
   links (see `blueprints.py`). The provider is the blueprint id.
+- `peers`: the consumer is told about every other registered service (names, URLs,
+  MCP URLs and capabilities; never tokens), so each app knows what else exists. The
+  list is rewritten whenever it is checked and the registry has changed.
 
 Every kind can be planned (a dry run that changes nothing), applied (steps run in
 order; a failure undoes the steps already done), checked, repaired and removed.
@@ -26,7 +29,7 @@ from backend.client import ServiceClient, ServiceError
 from backend.errors import BadRequest, NotFound
 from backend.settings import token_days
 
-KINDS = ("mcp_tools", "models", "flow")
+KINDS = ("mcp_tools", "models", "flow", "peers")
 HUB = "hub"
 EXPIRING_DAYS = 7
 
@@ -507,6 +510,99 @@ def remove_flow(row) -> None:
         services.client_for(consumer).request(*catalog.route(flows["delete"], id=state["flow_id"]), ok=(200, 204, 404))
 
 
+# --- peers (the registry, shared with each service) --------------------------------------------
+
+def _peers_context(consumer_id: str) -> dict:
+    consumer = _service(consumer_id)
+    spec = catalog.consumer_spec(_profile(consumer), "registry.peers")
+    if not spec:
+        raise BadRequest(f"{consumer['name']} does not keep a list of peers.")
+    return {"consumer": consumer, "spec": spec["configure"]}
+
+
+def peer_entries(consumer_id: str) -> list[dict]:
+    """Every other enabled service, as the consumer is told about it. Names, URLs and capabilities only."""
+    return [
+        {"name": svc["name"], "kind": svc["kind"], "url": svc["base_url"], "mcp_url": svc["mcp_url"], "description": svc["description"],
+         "provides": svc["provides"], "status": svc["status"]}
+        for svc in services.list_services() if svc["enabled"] and svc["id"] != consumer_id
+    ]
+
+
+def _peer_key(entries: list[dict]) -> list[tuple]:
+    return sorted((item.get("url", ""), item.get("name", ""), item.get("mcp_url", ""), tuple(item.get("provides") or [])) for item in entries)
+
+
+def plan_peers(consumer_id: str) -> dict:
+    ctx = _peers_context(consumer_id)
+    c, entries = ctx["consumer"]["name"], peer_entries(consumer_id)
+    names = ", ".join(item["name"] for item in entries) or "none yet"
+    steps = [_step("write", f"Tell {c} about {len(entries)} other service(s)", c,
+                   f"{names}. Names, URLs, MCP URLs and capabilities only; no tokens. Kept up to date on every check.")]
+    blockers = [] if _access(ctx["consumer"]).get("admin") else [f"Add an admin API token for {c}."]
+    return {"kind": "peers", "provider_id": HUB, "consumer_id": ctx["consumer"]["id"], "title": f"{c} knows the other services",
+            "steps": steps, "warnings": [], "blockers": blockers}
+
+
+def _write_peers(ctx: dict, entries: list[dict]) -> None:
+    body = {"registry": {"name": "IntelligentFlow", "url": security.env("PUBLIC_URL").rstrip("/")}, "peers": entries}
+    services.client_for(ctx["consumer"]).request(*catalog.route(ctx["spec"]["write"]), body)
+
+
+def apply_peers(consumer_id: str) -> dict:
+    plan = plan_peers(consumer_id)
+    if plan["blockers"]:
+        raise BadRequest(" ".join(plan["blockers"]))
+    ctx = _peers_context(consumer_id)
+    entries = peer_entries(consumer_id)
+    try:
+        _write_peers(ctx, entries)
+    except ServiceError as exc:
+        activity.record("link.failed", f"Could not share the registry with {ctx['consumer']['name']}: {exc}", ctx["consumer"]["id"], False)
+        raise BadRequest(str(exc)) from None
+    state = {"peers": [item["name"] for item in entries], "count": len(entries)}
+    link = _save("peers", HUB, ctx["consumer"]["id"], "active", f"Knows {len(entries)} other service(s).", state)
+    activity.record("link.applied", f"{ctx['consumer']['name']} now knows {len(entries)} other service(s).", ctx["consumer"]["id"])
+    return link
+
+
+def check_peers(row) -> dict:
+    """Peers change whenever the registry does, so a stale list is rewritten here rather than reported."""
+    state = db.loads(row["state"], {})
+    try:
+        ctx = _peers_context(row["consumer_id"])
+        current = services.client_for(ctx["consumer"]).request(*catalog.route(ctx["spec"]["read"]), ok=(200,)) or {}
+        entries = peer_entries(row["consumer_id"])
+        if _peer_key(current.get("peers") or []) != _peer_key(entries):
+            _write_peers(ctx, entries)
+            activity.record("link.refreshed", f"Updated {ctx['consumer']['name']}'s list of peers: {len(entries)} service(s).", row["consumer_id"])
+    except (BadRequest, NotFound, ServiceError) as exc:
+        return _transition(row, "broken", str(exc), state)
+    state.update(peers=[item["name"] for item in entries], count=len(entries))
+    return _transition(row, "active", f"Knows {len(entries)} other service(s).", state)
+
+
+def remove_peers(row) -> None:
+    consumer = services.row(row["consumer_id"])
+    spec = catalog.consumer_spec(_profile(consumer), "registry.peers")
+    if spec:
+        services.client_for(consumer).request(*catalog.route(spec["configure"]["write"]), {"registry": None, "peers": []})
+
+
+def drop_peers(service_id: str) -> None:
+    """Clear a service's own peer list, before it leaves the registry."""
+    row = find("peers", HUB, service_id)
+    if row is not None and row["status"] != "removed":
+        _quietly(lambda: remove_peers(row))
+
+
+def refresh_peers() -> None:
+    """Rewrite every service's peer list after the registry changes."""
+    for link in list_links():
+        if link["kind"] == "peers":
+            _quietly(lambda: check(link["id"]))
+
+
 # --- dispatch ----------------------------------------------------------------------------------
 
 def _transition(row, status: str, detail: str, state: dict) -> dict:
@@ -530,6 +626,8 @@ def plan(kind: str, provider_id: str, consumer_id: str) -> dict:
         return plan_models(consumer_id)
     if kind == "flow":
         return plan_flow(provider_id.removeprefix("bp:"), consumer_id)
+    if kind == "peers":
+        return plan_peers(consumer_id)
     raise BadRequest(f"kind must be one of: {', '.join(KINDS)}.")
 
 
@@ -540,6 +638,8 @@ def apply(kind: str, provider_id: str, consumer_id: str) -> dict:
         return apply_models(consumer_id)
     if kind == "flow":
         return apply_flow(provider_id.removeprefix("bp:"), consumer_id)
+    if kind == "peers":
+        return apply_peers(consumer_id)
     raise BadRequest(f"kind must be one of: {', '.join(KINDS)}.")
 
 
@@ -547,7 +647,7 @@ def check(link_id: str) -> dict:
     row = _row(link_id)
     if row["status"] == "removed":
         return _public(row)
-    return {"mcp_tools": check_mcp, "models": check_models, "flow": check_flow}[row["kind"]](row)
+    return {"mcp_tools": check_mcp, "models": check_models, "flow": check_flow, "peers": check_peers}[row["kind"]](row)
 
 
 def check_all() -> list[dict]:
@@ -574,7 +674,7 @@ def remove(link_id: str) -> dict:
         if dependants:
             raise BadRequest(f"The flow {dependants[0]['state'].get('flow_name')} uses these tools. Remove it first.")
     try:
-        {"mcp_tools": remove_mcp, "models": remove_models, "flow": remove_flow}[row["kind"]](row)
+        {"mcp_tools": remove_mcp, "models": remove_models, "flow": remove_flow, "peers": remove_peers}[row["kind"]](row)
     except (ServiceError, NotFound) as exc:
         activity.record("link.remove_failed", f"Could not fully undo the link: {exc}", row["consumer_id"], False)
         raise BadRequest(f"Could not fully undo the link: {exc}") from None

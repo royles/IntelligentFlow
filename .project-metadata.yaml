@@ -52,6 +52,16 @@ environment_variables:
     default: "off"
     description: Apply ready MCP tool links on each check without waiting for an admin.
     required: false
+  INTELLIGENTFLOW_AUTO_PEERS:
+    default: "on"
+    description: >
+      Tell every service that keeps a list of peers about the other registered services
+      (names, URLs, MCP URLs and capabilities; never tokens), on each check.
+    required: false
+  INTELLIGENTFLOW_PUBLIC_URL:
+    default: ""
+    description: This application's URL, for OAuth metadata and the peer lists given to services. Blank uses the Host header.
+    required: false
   INTELLIGENTFLOW_AUTO_REPAIR:
     default: "on"
     description: Repair links that broke or whose token is about to expire, on each check.

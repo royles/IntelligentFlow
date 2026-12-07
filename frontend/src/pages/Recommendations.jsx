@@ -6,6 +6,7 @@ const KIND = {
   mcp_tools: { icon: "link", label: "Connect tools" },
   models: { icon: "cpu", label: "Share model" },
   flow: { icon: "flow", label: "Blueprint flow" },
+  peers: { icon: "users", label: "Share the registry" },
 }
 
 export default function Recommendations({ admin, onChange }) {

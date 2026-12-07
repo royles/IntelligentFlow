@@ -3,7 +3,8 @@
 Each fake speaks the parts of the real app's API and MCP that IntelligentFlow uses:
 health, the flow-service manifest, sign-in status, personal tokens, Models settings,
 its resource list, MCP tools (bearer-token protected) and, for AgentFlow, MCP server
-registration (whose test really connects to the registered server) and flows.
+registration (whose test really connects to the registered server) and flows. With
+`peers` on (the default) it also keeps the list of other services the hub tells it about.
 """
 
 import time
@@ -29,12 +30,14 @@ def _tool(name: str):
 
 
 class FakeService:
-    def __init__(self, kind: str, *, manifest: bool = True, auth: bool = True, allow_private: bool = True):
+    def __init__(self, kind: str, *, manifest: bool = True, auth: bool = True, allow_private: bool = True, peers: bool = True):
         self.kind = kind
         self.profile = catalog.PROFILES[kind]
         self.manifest_on = manifest
         self.auth = auth
         self.allow_private = allow_private
+        self.peers_on = peers
+        self.peers: dict = {"registry": None, "peers": []}
         self.admin_token = f"{kind}-admin-token"
         self.user_token = f"{kind}-user-token"
         self.tokens: dict[str, dict] = {}
@@ -91,7 +94,9 @@ class FakeService:
     def manifest(self) -> dict:
         profile = self.profile
         body = {"spec": "flow-service/1", "kind": self.kind, "name": profile["name"], "description": profile["description"],
-                "version": "test", "mcp": profile["mcp"], "provides": profile["provides"], "consumes": profile["consumes"],
+                "version": "test", "mcp": profile["mcp"], "provides": profile["provides"],
+                "consumes": profile["consumes"] + ([{"capability": "registry.peers", "configure": {"read": "GET /api/peers", "write": "PUT /api/peers"}}]
+                                                   if self.peers_on else []),
                 "tokens": profile["tokens"], "resources": profile["resources"], "auth": self.auth,
                 "constraints": {"private_mcp_urls": self.allow_private} if self.kind == "agentflow" else {}}
         if profile.get("flows"):
@@ -176,6 +181,18 @@ class FakeService:
             fake.need(request, admin=True)
             ok = fake.models["llm"]["provider"] not in ("", "none")
             return {"ok": ok, "detail": "OK" if ok else "No LLM is set."}
+
+        if self.peers_on:
+            @app.get("/api/peers")
+            def get_peers(request: Request):
+                fake.need(request)
+                return fake.peers
+
+            @app.put("/api/peers")
+            def put_peers(payload: dict, request: Request):
+                fake.need(request, admin=True)
+                fake.peers = {"registry": payload.get("registry"), "peers": list(payload.get("peers") or [])}
+                return fake.peers
 
         resource = self.profile["resources"][0]
         resource_path = catalog.route(resource["list"])[1]

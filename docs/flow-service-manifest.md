@@ -21,7 +21,8 @@ IntelligentFlow reads it when it probes a service. A service without one is matc
   ],
   "consumes": [
     {"capability": "llm.models", "roles": ["llm", "embedding", "rerank", "judge"],
-     "configure": {"read": "GET /api/models", "write": "PUT /api/models", "test": "POST /api/models/test"}}
+     "configure": {"read": "GET /api/models", "write": "PUT /api/models", "test": "POST /api/models/test"}},
+    {"capability": "registry.peers", "configure": {"read": "GET /api/peers", "write": "PUT /api/peers"}}
   ],
   "tokens": {"create": "POST /api/auth/tokens", "list": "GET /api/auth/tokens", "revoke": "DELETE /api/auth/tokens/{id}",
              "audiences": ["api", "mcp"]},
@@ -76,6 +77,22 @@ Routes are written `"METHOD /path"`; `{id}` is filled in by the caller. Unknown 
 | `feedback.rate` | Records thumbs up or down on an answer. |
 | `mcp.tools` (needs) | Can register other services' MCP endpoints so its agents can call their tools. |
 | `llm.models` (needs) | Uses an LLM, set through its Models settings. |
+| `registry.peers` (needs) | Keeps a list of the other Flow services, shared by a registry, so its users and agents know what else exists. |
+
+## Peers
+
+A service that declares `registry.peers` accepts the list of the other services from a registry:
+
+```http
+PUT /api/peers
+Authorization: Bearer <admin API token>
+
+{"registry": {"name": "IntelligentFlow", "url": "https://intelligentflow.example.com"},
+ "peers": [{"name": "ChartFlow", "kind": "chartflow", "url": "https://chartflow.example.com",
+            "mcp_url": "https://chartflow.example.com/mcp", "description": "…", "provides": ["chart.render"], "status": "up"}]}
+```
+
+`GET /api/peers` returns it to anyone signed in, and the MCP tool `list_peers` to agents. It never holds tokens: to call a peer, a user or agent still needs that peer's own sign-in or token. The list is only information; the service works the same with an empty one.
 
 ## Announcing to a hub
 

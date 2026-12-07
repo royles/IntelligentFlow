@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 import { api } from "../api"
 import { Icon, Status, ago } from "../components"
 
-const KIND_LABEL = { mcp_tools: "MCP tools", models: "Shared model", flow: "Blueprint flow" }
+const KIND_LABEL = { mcp_tools: "MCP tools", models: "Shared model", flow: "Blueprint flow", peers: "Peer list" }
 
 export default function Links({ admin }) {
   const [links, setLinks] = useState(null)
@@ -66,6 +66,8 @@ export default function Links({ admin }) {
                   <>
                     {link.state.flow_name || link.provider} in {link.consumer}
                   </>
+                ) : link.kind === "peers" ? (
+                  <>{link.consumer} knows the other services</>
                 ) : (
                   <>
                     {link.consumer} <Icon name="chevronRight" size={13} /> uses {link.provider}
@@ -81,6 +83,7 @@ export default function Links({ admin }) {
                 {link.state.token_expires_at ? ` · token until ${new Date(link.state.token_expires_at).toLocaleDateString()}` : ""}
               </p>
               {link.state.tools?.length ? <p className="tiny mono">{link.state.tools.join(", ")}</p> : null}
+              {link.kind === "peers" && link.state.peers?.length ? <p className="tiny">{link.state.peers.join(", ")}</p> : null}
               {link.state.open_url ? (
                 <a className="tiny" href={link.state.open_url} target="_blank" rel="noreferrer">
                   Open the flow in {link.consumer}
