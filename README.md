@@ -1,8 +1,8 @@
-# IntelligentFlow
+# WeaveFlow
 
-One place to find, connect and manage your Flow services: [DocFlow](https://github.com/royles/DocFlow) (grounded knowledge bases), [ChartFlow](https://github.com/royles/ChartFlow) (charts from database connections), [AgentFlow](https://github.com/royles/AgentFlow) (agentic workflows) and any other app that publishes a Flow manifest.
+One place to find, connect and manage your Flow services: [DocFlow](https://github.com/royles/docflow) (grounded knowledge bases), [ChartFlow](https://github.com/royles/chartflow) (charts from database connections), [AgentFlow](https://github.com/royles/agentflow) (agentic workflows) and any other app that publishes a Flow manifest.
 
-Each Flow app is useful alone, but together they are hard to discover and tedious to wire up. AgentFlow should use DocFlow and ChartFlow as MCP servers, but someone has to know that, mint tokens, register the servers, test them and notice when a token expires. IntelligentFlow does that:
+Each Flow app is useful alone, but together they are hard to discover and tedious to wire up. AgentFlow should use DocFlow and ChartFlow as MCP servers, but someone has to know that, mint tokens, register the servers, test them and notice when a token expires. WeaveFlow does that:
 
 - **Discovers** services: by URL, from a startup list, by scanning the Cloudera AI workspace, or when a service announces itself.
 - **Understands** each one from its manifest (`/.well-known/flow-service.json`): what it offers (capabilities and the MCP tools behind them), what it needs (MCP tools, a model) and how to configure it. Apps without a manifest are recognised from built-in profiles or inferred from their tools.
@@ -12,7 +12,7 @@ Each Flow app is useful alone, but together they are hard to discover and tediou
 - **Keeps links healthy**: a background check notices revoked tokens, deleted servers or flows and changed models, rotates tokens before they expire and repairs what broke. Every change can be undone.
 - **Makes everything findable**: one search across every service's capabilities, tools, knowledge bases, data sources and flows; a map of how they connect; a public directory and an MCP endpoint so agents can find the right tool themselves.
 
-IntelligentFlow is a registry and management tool (a control plane). DocFlow, ChartFlow and AgentFlow stay separate, self-contained applications: each runs, signs in and stores data on its own and works without the hub. The hub keeps the registry of services, makes each one aware of the others, and sets up and checks the connections between them through their public APIs. Services call each other directly; the hub never sits in the data path.
+WeaveFlow is a registry and management tool (a control plane). DocFlow, ChartFlow and AgentFlow stay separate, self-contained applications: each runs, signs in and stores data on its own and works without the hub. The hub keeps the registry of services, makes each one aware of the others, and sets up and checks the connections between them through their public APIs. Services call each other directly; the hub never sits in the data path.
 
 Like its siblings, it is one Python process that serves the React UI, the REST API (`/api`, docs at `/docs`) and a Streamable HTTP MCP endpoint (`/mcp`) on `127.0.0.1:$CDSW_APP_PORT`.
 
@@ -36,7 +36,7 @@ Every service, resource, link and activity entry has an **Open** / **Go there no
 
 For "AgentFlow uses DocFlow's tools":
 
-1. Mint a token on DocFlow (`POST /api/auth/tokens`, audience `mcp`, named `IntelligentFlow: AgentFlow uses DocFlow`, 90 days).
+1. Mint a token on DocFlow (`POST /api/auth/tokens`, audience `mcp`, named `WeaveFlow: AgentFlow uses DocFlow`, 90 days).
 2. Register DocFlow's `/mcp` on AgentFlow (`POST /api/mcp-servers`) with that token as its `Authorization` header, or update the entry that already has this URL.
 3. Ask AgentFlow to test it (`POST /api/mcp-servers/{id}/test`), which proves the real network path from AgentFlow to DocFlow.
 
@@ -154,6 +154,24 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{
 - Service tokens are stored server side and never returned by the API, the directory or the activity log. Each link gets its own token on the provider, with only the `mcp` audience, named after the link so it is easy to find and revoke there.
 - Announcements need the shared key (compared in constant time) and only register a URL that answers like a Flow service; they never carry tokens.
 - The public directory lists names, URLs and capabilities only. Set `INTELLIGENTFLOW_PUBLIC_DIRECTORY=off` to require sign-in.
+
+## Built with
+
+WeaveFlow is built on these open-source projects. Each keeps its own licence.
+
+| Project | Used for | Licence |
+| --- | --- | --- |
+| [FastAPI](https://github.com/fastapi/fastapi) | REST API and serving the UI | MIT |
+| [Uvicorn](https://github.com/encode/uvicorn) | ASGI server | BSD-3-Clause |
+| [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | The `/mcp` endpoint (Streamable HTTP) | MIT |
+| [boto3](https://github.com/boto/boto3) | AWS Bedrock models | Apache-2.0 |
+| [OpenAI Python SDK](https://github.com/openai/openai-python) | OpenAI client API servers | Apache-2.0 |
+| [HTTPX](https://github.com/encode/httpx) | Calls to Flow services and their APIs | BSD-3-Clause |
+| [@xyflow/react](https://github.com/xyflow/xyflow) | The service map | MIT |
+| [React](https://github.com/facebook/react) | User interface | MIT |
+| [Vite](https://github.com/vitejs/vite) | UI build | MIT |
+
+The registry, recommendations, link management and health checks are WeaveFlow's own code. It is designed to run as a [Cloudera AI](https://docs.cloudera.com/machine-learning/cloud/index.html) application.
 
 ## Tests
 
