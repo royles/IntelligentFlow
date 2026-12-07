@@ -1,0 +1,107 @@
+name: IntelligentFlow
+description: >
+  Cloudera AI application that brings DocFlow, ChartFlow, AgentFlow and any other Flow
+  service together. It finds the services in the workspace, shows what each one offers
+  and needs, recommends how they should be connected (for example AgentFlow using
+  DocFlow and ChartFlow as MCP servers), connects them through their own APIs with
+  tokens minted for each link, and keeps those links healthy. One searchable catalog
+  and one MCP endpoint for people and agents.
+author: Christopher Royles
+specification_version: "1.0"
+prototype_version: "0.1"
+date: "2026-12-07"
+
+environment_variables:
+  INTELLIGENTFLOW_DATA_DIR:
+    default: "data"
+    description: Directory for the SQLite database and saved model settings.
+    required: false
+  INTELLIGENTFLOW_ADMIN_PASSWORD:
+    default: ""
+    description: >
+      Password for the first admin user, created on the first start. Leave empty to
+      have one generated and printed to the application log once. Change it after signing in.
+    required: false
+  INTELLIGENTFLOW_AUTH:
+    default: "on"
+    description: Sign-in for the web app, REST API and MCP. Set off only for local development.
+    required: false
+  INTELLIGENTFLOW_SERVICES:
+    default: ""
+    description: >
+      Comma-separated base URLs of Flow services to register at startup, such as
+      https://docflow.ml-xxxx.cloudera.site. Tokens are added afterwards on each service's page.
+    required: false
+  INTELLIGENTFLOW_CAI_API_KEY:
+    default: ""
+    description: >
+      Optional Cloudera AI API v2 key. With it the hub lists the applications in this
+      workspace and registers every one that answers like a Flow service.
+    required: false
+  INTELLIGENTFLOW_ANNOUNCE_KEY:
+    default: ""
+    description: >
+      Optional shared secret. Services started with <APP>_HUB_URL and <APP>_HUB_KEY set to
+      this value register themselves with the hub. Empty turns announcements off.
+    required: false
+  INTELLIGENTFLOW_RECONCILE_SECONDS:
+    default: "300"
+    description: Seconds between health and drift checks of every service and link. 0 turns them off.
+    required: false
+  INTELLIGENTFLOW_AUTO_CONNECT:
+    default: "off"
+    description: Apply ready MCP tool links on each check without waiting for an admin.
+    required: false
+  INTELLIGENTFLOW_AUTO_REPAIR:
+    default: "on"
+    description: Repair links that broke or whose token is about to expire, on each check.
+    required: false
+  INTELLIGENTFLOW_MCP_ALLOWED_HOSTS:
+    default: ""
+    description: >
+      Comma-separated Host headers allowed to call the MCP endpoint.
+      Loopback is always allowed. On Cloudera AI, leave this empty to accept
+      the application hostname assigned by the platform.
+    required: false
+  AWS_REGION:
+    default: "us-east-1"
+    description: Default AWS region for the shared Bedrock model, when the Models page does not set one.
+    required: false
+  OPENAI_API_KEY:
+    default: ""
+    description: Optional fallback API key for the shared OpenAI-compatible model. The Models page can set one instead.
+    required: false
+  OPENAI_BASE_URL:
+    default: ""
+    description: Optional fallback base URL for an OpenAI-compatible server, such as Cloudera AI Inference.
+    required: false
+
+runtimes:
+  - editor: Workbench
+    kernel: Python 3.11
+    edition: Standard
+
+tasks:
+  - type: create_job
+    name: Install Dependencies
+    entity_label: install_dependencies
+    script: scripts/install.py
+    kernel: python3
+    cpu: 1
+    memory: 2
+
+  - type: run_job
+    entity_label: install_dependencies
+
+  - type: start_application
+    name: IntelligentFlow
+    description: >
+      Catalog, connection manager, REST API and MCP server for Flow services. Binds to
+      127.0.0.1 and CDSW_APP_PORT. Agents find services through the MCP endpoint at /mcp.
+    entity_label: intelligentflow
+    subdomain: intelligentflow
+    script: start.py
+    kernel: python3
+    cpu: 2
+    memory: 4
+    static_subdomain: true
