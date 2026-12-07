@@ -8,21 +8,23 @@ Each Flow app is useful alone, but together they are hard to discover and tediou
 - **Understands** each one from its manifest (`/.well-known/flow-service.json`): what it offers (capabilities and the MCP tools behind them), what it needs (MCP tools, a model) and how to configure it. Apps without a manifest are recognised from built-in profiles or inferred from their tools.
 - **Recommends** links that make sense, ranked, with the reason, the exact steps, warnings and blockers. Optionally the shared LLM rewrites the reasons in plain language.
 - **Connects** services through their own REST APIs: it mints a token on the provider just for the link, registers the MCP server on the consumer, and proves it works with the consumer's own test. It can also push a shared model and create ready-made agent flows (blueprints) that combine the services.
+- **Makes every app aware of the others**: each service that keeps a list of peers is told about every other registered service (name, URL, MCP URL and what it offers; never tokens), and the list is updated whenever the registry changes. Users and agents in any app can then see what else exists (`GET /api/peers`, MCP `list_peers`).
 - **Keeps links healthy**: a background check notices revoked tokens, deleted servers or flows and changed models, rotates tokens before they expire and repairs what broke. Every change can be undone.
 - **Makes everything findable**: one search across every service's capabilities, tools, knowledge bases, data sources and flows; a map of how they connect; a public directory and an MCP endpoint so agents can find the right tool themselves.
 
-IntelligentFlow is a management tool (a control plane). Services call each other directly; the hub sets up and checks those connections but never sits in the data path.
+IntelligentFlow is a registry and management tool (a control plane). DocFlow, ChartFlow and AgentFlow stay separate, self-contained applications: each runs, signs in and stores data on its own and works without the hub. The hub keeps the registry of services, makes each one aware of the others, and sets up and checks the connections between them through their public APIs. Services call each other directly; the hub never sits in the data path.
 
 Like its siblings, it is one Python process that serves the React UI, the REST API (`/api`, docs at `/docs`) and a Streamable HTTP MCP endpoint (`/mcp`) on `127.0.0.1:$CDSW_APP_PORT`.
 
 ## Concepts
 
 - **Service**: a registered Flow app. The hub stores its URL and, optionally, an admin API token for it (kept server side, never returned).
-- **Capability**: something a service offers or needs, from a small shared vocabulary: `knowledge.search`, `knowledge.answer`, `data.explore`, `data.query`, `chart.render`, `agent.run`, `feedback.rate`; needs `mcp.tools` and `llm.models`.
+- **Capability**: something a service offers or needs, from a small shared vocabulary: `knowledge.search`, `knowledge.answer`, `data.explore`, `data.query`, `chart.render`, `agent.run`, `feedback.rate`; needs `mcp.tools`, `llm.models` and `registry.peers`.
 - **Link**: a change the hub made so services work together. Kinds:
   - `mcp_tools`: a consumer (AgentFlow) uses a provider's MCP tools (DocFlow, ChartFlow).
   - `models`: a service with no LLM gets the hub's shared model.
   - `flow`: a blueprint agent flow created in AgentFlow, using tools from its `mcp_tools` links.
+  - `peers`: a service is told about the other registered services. Applied automatically (`INTELLIGENTFLOW_AUTO_PEERS`, on by default) because it shares no secrets and changes nothing a user does.
 - **Recommendation**: a link that would help, worked out from what services offer and need. Applying one runs its steps in order; if one fails, the steps already done are undone.
 - **Blueprint**: a ready-made flow, such as *Insight analyst* (grounded answers plus charts) or *Document assistant*.
 
@@ -75,8 +77,10 @@ The settings that matter most:
 | `INTELLIGENTFLOW_SERVICES` | Base URLs to register at startup, comma separated. |
 | `INTELLIGENTFLOW_CAI_API_KEY` | Cloudera AI API v2 key, so the hub can list the workspace's applications and find Flow services itself. |
 | `INTELLIGENTFLOW_ANNOUNCE_KEY` | Shared secret that lets services register themselves. Blank turns it off. |
+| `INTELLIGENTFLOW_PUBLIC_URL` | The hub's own URL, used for OAuth metadata and given to services with their peer list. |
 | `INTELLIGENTFLOW_RECONCILE_SECONDS` | Seconds between health and drift checks (default 300, 0 off). |
 | `INTELLIGENTFLOW_AUTO_CONNECT` | `on` applies ready MCP tool links without waiting for an admin. Default `off`. |
+| `INTELLIGENTFLOW_AUTO_PEERS` | Share the registry with every service that keeps a list of peers, on each check. Default `on`. |
 | `INTELLIGENTFLOW_AUTO_REPAIR` | Repair broken links and rotate expiring tokens on each check. Default `on`. |
 | `INTELLIGENTFLOW_DATA_DIR` | Where the SQLite database and model settings are kept. Default `data/`. |
 
