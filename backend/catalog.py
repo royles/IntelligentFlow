@@ -111,7 +111,6 @@ PROFILES = {
         "tokens": _TOKENS,
         "resources": [{"kind": "flow", "label": "Flows", "list": "GET /api/flows", "key": "flows"}],
         "flows": {"create": "POST /api/flows", "get": "GET /api/flows/{id}", "delete": "DELETE /api/flows/{id}", "tool_ref": "mcp:{server_id}"},
-        "constraints": {"private_mcp_urls": False},
     },
 }
 

@@ -129,19 +129,20 @@ def _needs_admin(row, why: str) -> None:
         raise BadRequest(f"{why} needs an admin API token for {row['name']}. Add one on its page in the hub. ({access.get('detail', 'Not probed yet.')})")
 
 
-def is_private(url: str) -> bool:
+def private_address(url: str) -> str:
+    """The private, loopback or link-local address a URL's host resolves to, or "" when it is public."""
     host = urlsplit(url).hostname or ""
     if host in ("localhost",) or host.endswith(".local") or host.endswith(".internal"):
-        return True
+        return host
     try:
         addresses = {info[4][0] for info in socket.getaddrinfo(host, None)}
     except OSError:
-        return False
-    for address in addresses:
+        return ""
+    for address in sorted(addresses):
         ip = ipaddress.ip_address(address.split("%")[0])
         if ip.is_private or ip.is_loopback or ip.is_link_local:
-            return True
-    return False
+            return address
+    return ""
 
 
 def _step(step_id: str, title: str, service: str, detail: str = "") -> dict:
@@ -167,10 +168,11 @@ def _mcp_context(provider_id: str, consumer_id: str) -> dict:
         raise BadRequest(f"{provider['name']} has no MCP endpoint.")
     url = services.mcp_url_of(provider["base_url"], p_profile)
     warnings = []
-    if c_profile.get("constraints", {}).get("private_mcp_urls") is False and is_private(url):
+    address = private_address(url) if c_profile.get("constraints", {}).get("private_mcp_urls") is False else ""
+    if address:
         warnings.append(
-            f"{url} is on a private or loopback network and {consumer['name']} refuses those by default. "
-            f"Set {consumer['kind'].upper()}_ALLOW_PRIVATE_URLS=on on {consumer['name']}, or register {provider['name']} by its public URL."
+            f"{urlsplit(url).hostname} resolves to {address}, a private address, and {consumer['name']} says it refuses private MCP URLs. "
+            f"Allow private URLs on {consumer['name']} (for AgentFlow, AGENTFLOW_ALLOW_PRIVATE_URLS=on), or register {provider['name']} by an address that resolves publicly."
         )
     p_access = _access(provider)
     return {"provider": provider, "consumer": consumer, "spec": spec["configure"], "url": url,
