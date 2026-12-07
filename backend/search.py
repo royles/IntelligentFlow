@@ -35,7 +35,7 @@ def entries() -> list[dict]:
         where = {"service_id": svc["id"], "service": svc["name"], "status": svc["status"]}
         items.append({"type": "service", "id": svc["id"], "name": svc["name"], "description": svc["description"],
                       "text": " ".join([svc["kind"], *svc["provides"], *[capability_labels.get(c, c) for c in svc["provides"]]]),
-                      "use": {"url": svc["base_url"], "mcp_url": svc["mcp_url"]}, **where})
+                      "use": {"url": svc["base_url"], "mcp_url": svc["mcp_url"]}, "open_url": svc["open_url"], **where})
         for item in profile.get("provides") or []:
             cap = item["capability"]
             meta = catalog.CAPABILITIES.get(cap, {})
@@ -53,11 +53,14 @@ def entries() -> list[dict]:
             items.append({"type": "tool", "id": f"{svc['id']}:{tool['name']}", "name": tool["name"],
                           "description": (tool.get("description") or "")[:400], "text": " ".join(tool.get("parameters") or []),
                           "use": {"mcp_url": svc["mcp_url"], "tool": tool["name"], "parameters": tool.get("parameters") or []}, **where})
+        kinds = {spec.get("key") or spec.get("kind"): spec.get("kind") for spec in profile.get("resources") or []}
         for kind, resources in (snap.get("resources") or {}).items():
             for resource in resources:
                 items.append({"type": "resource", "id": f"{svc['id']}:{kind}:{resource['id']}", "name": resource["name"] or resource["id"],
                               "description": resource.get("description", ""), "text": kind.replace("_", " "),
-                              "use": {"kind": kind, "resource_id": resource["id"], "mcp_url": svc["mcp_url"]}, **where})
+                              "use": {"kind": kind, "resource_id": resource["id"], "mcp_url": svc["mcp_url"]},
+                              "open_url": catalog.ui_link(row["base_url"], profile, f"resource:{kinds.get(kind, kind)}", id=resource["id"]),
+                              **where})
     return items
 
 

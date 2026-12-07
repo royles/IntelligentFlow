@@ -34,6 +34,9 @@ def public(row) -> dict:
         "profile_source": profile.get("source", ""),
         "provides": catalog.provided(profile), "consumes": catalog.consumed(profile),
         "mcp_url": mcp_url_of(row["base_url"], profile) if profile.get("mcp") else "",
+        "open_url": catalog.ui_link(row["base_url"], profile, "home"),
+        "ui": {key: catalog.ui_link(row["base_url"], profile, key) for key in ("models", "peers", "mcp", "mcp_servers", "access")
+               if catalog.ui_link(row["base_url"], profile, key)},
         "tool_count": len((snap.get("mcp") or {}).get("tools") or []),
         "resource_counts": {key: len(items) for key, items in (snap.get("resources") or {}).items()},
         "access": snap.get("access", {}),
@@ -43,6 +46,10 @@ def public(row) -> dict:
 
 def detail(row) -> dict:
     snap = _snapshot(row)
+    profile = snap.get("profile") or {}
+    for spec in profile.get("resources") or []:
+        for item in (snap.get("resources") or {}).get(spec.get("key") or spec.get("kind"), []):
+            item["open_url"] = catalog.ui_link(row["base_url"], profile, f"resource:{spec.get('kind')}", id=item.get("id", ""))
     return {**public(row), "snapshot": snap}
 
 
