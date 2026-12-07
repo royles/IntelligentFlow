@@ -1,0 +1,114 @@
+"""SQLite storage for services, links, dismissed recommendations and the activity log.
+
+One file, `intelligentflow.db` in the data directory. Each call opens a short-lived
+connection; WAL mode lets the reconciler write while the API reads.
+"""
+
+import json
+import os
+import secrets
+import sqlite3
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+from backend.settings import data_dir
+
+_lock = threading.Lock()
+_ready: set[str] = set()
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS services (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    base_url TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL DEFAULT 'unknown',
+    source TEXT NOT NULL DEFAULT 'manual',
+    credential TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'unknown',
+    last_error TEXT NOT NULL DEFAULT '',
+    snapshot TEXT NOT NULL DEFAULT '{}',
+    owner TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    probed_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS links (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    provider_id TEXT NOT NULL,
+    consumer_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    detail TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL DEFAULT '{}',
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    checked_at INTEGER,
+    UNIQUE (kind, provider_id, consumer_id)
+);
+CREATE TABLE IF NOT EXISTS dismissed (
+    key TEXT PRIMARY KEY,
+    username TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS events (
+    id TEXT PRIMARY KEY,
+    at INTEGER NOT NULL,
+    actor TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL,
+    target TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL,
+    ok INTEGER NOT NULL DEFAULT 1,
+    detail TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS events_at ON events(at);
+"""
+
+
+@contextmanager
+def connection() -> Iterator[sqlite3.Connection]:
+    database = data_dir() / "intelligentflow.db"
+    key = str(database)
+    missing = not database.exists()
+    conn = sqlite3.connect(database, timeout=30)
+    conn.row_factory = sqlite3.Row
+    if key not in _ready or missing:
+        with _lock:
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.executescript(SCHEMA)
+            _ready.add(key)
+        try:
+            os.chmod(database, 0o600)
+        except OSError:
+            pass
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def new_id(prefix: str) -> str:
+    return f"{prefix}_{secrets.token_hex(6)}"
+
+
+def loads(value: str, default):
+    if not value:
+        return default
+    try:
+        return json.loads(value)
+    except ValueError:
+        return default
+
+
+def dumps(value) -> str:
+    return json.dumps(value, ensure_ascii=False, default=str)
