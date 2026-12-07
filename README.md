@@ -30,6 +30,8 @@ Like its siblings, it is one Python process that serves the React UI, the REST A
 
 Every link can be planned (a dry run), applied, checked, repaired and undone. Every change is in the activity log.
 
+Every service, resource, link and activity entry has an **Open** / **Go there now** link to the page in the service itself where you can see the result: the MCP servers page in AgentFlow for a tools link, the flow for a blueprint, the models page for a shared model, the services list for a registry link. The pages come from the manifest's `ui` section, or the built-in profiles for older versions. DocFlow, ChartFlow and AgentFlow also list the other registered services on their own Agents (or Connect) page.
+
 ## How a link is made
 
 For "AgentFlow uses DocFlow's tools":
@@ -125,7 +127,7 @@ Rebuild the committed UI when you are done: `cd frontend && npm run build`.
 Things to know on Cloudera AI:
 
 - **Applications call each other through the workspace's application URLs.** The hub, and AgentFlow calling DocFlow's MCP endpoint, make server-to-server requests that carry no Cloudera AI browser session. Turn on **Allow unauthenticated access** in each Flow application's settings so those requests reach the app; each app still requires its own sign-in or bearer token, and the hub only ever uses tokens.
-- **AgentFlow must reach the other applications itself.** Checking an MCP tool link asks AgentFlow to connect to DocFlow's or ChartFlow's `/mcp` URL from where AgentFlow runs. A link that says *AgentFlow did not finish testing … within 60s* or *MCP server … did not answer* means that connection is not getting through: check that every application has **Allow unauthenticated access** on, that it is running the current version (its `/.well-known/flow-service.json` should answer), and that applications in this workspace can reach each other's URLs. These links are re-checked on every pass and recover on their own; repairing them would not help.
+- **AgentFlow must reach the other applications itself.** Checking an MCP tool link asks AgentFlow to connect to DocFlow's or ChartFlow's `/mcp` URL from where AgentFlow runs. A link that says *AgentFlow did not finish testing … within 60s* or *MCP server … did not answer* means that connection is not getting through: check that every application has **Allow unauthenticated access** on, that it is running the current version (its `/.well-known/flow-service.json` should answer), and that applications in this workspace can reach each other's URLs. The link's message says whether the hub itself reaches the provider at that address (if it does, the problem is on AgentFlow's side, often an `HTTPS_PROXY` without a matching `NO_PROXY`), and a current AgentFlow adds what it sees: the proxy it would use, what the host resolves to and whether a TCP connection opens. These links are re-checked on every pass and recover on their own; repairing them would not help.
 - **Application URLs often resolve to private addresses** inside the workspace. That is expected: AgentFlow uses whatever MCP URL it is given. The hub only warns about private URLs for a service whose manifest sets `constraints.private_mcp_urls` to `false`.
 - **MCP host checks**: on Cloudera AI the MCP endpoint accepts the platform-assigned hostname unless `INTELLIGENTFLOW_MCP_ALLOWED_HOSTS` is set; loopback and `CDSW_MASTER_IP` stay allowed. The hub does not use `cdsw.workers`.
 - Use a single application instance per data directory.
