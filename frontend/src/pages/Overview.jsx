@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react"
 import { api, paths, peek } from "../api"
-import { Icon, ago } from "../components"
+import { Icon, OpenLink, ago } from "../components"
 import { DiscoverPanel } from "./Services"
 
 export default function Overview({ admin, onChange }) {
   const [data, setData] = useState(() => peek(paths.overview))
   const [error, setError] = useState("")
   const [busy, setBusy] = useState("")
+  const [done, setDone] = useState(null)
 
   const load = useCallback(() => {
     api
@@ -20,8 +21,10 @@ export default function Overview({ admin, onChange }) {
   const run = async (label, work) => {
     setBusy(label)
     setError("")
+    setDone(null)
     try {
-      await work()
+      const result = await work()
+      if (result?.open_url) setDone(result)
       onChange()
       load()
     } catch (exc) {
@@ -107,6 +110,14 @@ export default function Overview({ admin, onChange }) {
                 <h2>Suggested next</h2>
                 <a href="#/recommendations">All recommendations</a>
               </div>
+              {done ? (
+                <p className="notice">
+                  Done: {done.detail}{" "}
+                  <OpenLink className="go-there" href={done.open_url}>
+                    Go there now: {done.open_label}
+                  </OpenLink>
+                </p>
+              ) : null}
               {data.top.length === 0 ? <p className="muted">Nothing to suggest. Everything that can be connected is connected.</p> : null}
               <ul className="rec-mini">
                 {data.top.map((rec) => (
@@ -133,7 +144,12 @@ export default function Overview({ admin, onChange }) {
               <ul className="events compact">
                 {data.recent.map((event) => (
                   <li key={event.id} className={event.ok ? "" : "bad"}>
-                    <span>{event.summary}</span>
+                    <span>
+                      {event.summary}{" "}
+                      <OpenLink className="tiny" href={event.open_url} title={event.open_label}>
+                        Go there
+                      </OpenLink>
+                    </span>
                     <small>
                       {ago(event.at)} · {event.actor}
                     </small>

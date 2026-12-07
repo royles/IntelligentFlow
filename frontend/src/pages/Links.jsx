@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { api, paths, peek } from "../api"
-import { Icon, Status, ago } from "../components"
+import { Icon, OpenLink, Status, ago } from "../components"
 
 const KIND_LABEL = { mcp_tools: "MCP tools", models: "Shared model", flow: "Blueprint flow", peers: "Peer list" }
 
@@ -84,10 +84,10 @@ export default function Links({ admin }) {
               </p>
               {link.state.tools?.length ? <p className="tiny mono">{link.state.tools.join(", ")}</p> : null}
               {link.kind === "peers" && link.state.peers?.length ? <p className="tiny">{link.state.peers.join(", ")}</p> : null}
-              {link.state.open_url ? (
-                <a className="tiny" href={link.state.open_url} target="_blank" rel="noreferrer">
-                  Open the flow in {link.consumer}
-                </a>
+              {link.status !== "removed" ? (
+                <OpenLink className="go-there" href={link.open_url}>
+                  Go there now: {link.open_label}
+                </OpenLink>
               ) : null}
             </div>
             {admin && link.status !== "removed" ? (

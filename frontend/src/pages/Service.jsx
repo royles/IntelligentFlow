@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react"
 import { api, paths, peek } from "../api"
-import { CAPABILITY_LABELS, Capabilities, Copy, Field, Icon, KindMark, Status, ago } from "../components"
+import { CAPABILITY_LABELS, Capabilities, Copy, Field, Icon, KindMark, OpenLink, Status, ago } from "../components"
+
+const PAGE_LABEL = { models: "Models", mcp_servers: "MCP servers", peers: "Other services", access: "Access" }
 
 export default function Service({ id, admin, onChange }) {
   const [svc, setSvc] = useState(() => peek(paths.service(id)))
@@ -61,6 +63,9 @@ export default function Service({ id, admin, onChange }) {
           </div>
         </div>
         <div className="toolbar">
+          <OpenLink className="button-link" href={svc.open_url}>
+            Open {svc.name}
+          </OpenLink>
           {admin ? (
             <button type="button" className="secondary" disabled={Boolean(busy)} onClick={() => run("probe", () => api.probeService(id))}>
               <Icon name="refresh" size={14} /> {busy === "probe" ? "Checking…" : "Check now"}
@@ -75,6 +80,18 @@ export default function Service({ id, admin, onChange }) {
       <div className="columns even">
         <section className="panel">
           <h2>What it offers</h2>
+          {Object.keys(svc.ui || {}).length > 1 ? (
+            <p className="page-links">
+              Go to:{" "}
+              {Object.entries(PAGE_LABEL)
+                .filter(([key]) => svc.ui[key])
+                .map(([key, label]) => (
+                  <OpenLink key={key} href={svc.ui[key]}>
+                    {label}
+                  </OpenLink>
+                ))}
+            </p>
+          ) : null}
           <p className="hint">
             {profile.source === "manifest" ? "From the service's own manifest." : profile.source === "built-in" ? "From IntelligentFlow's built-in profile for this app." : "Inferred from its tools."}
           </p>
@@ -186,6 +203,9 @@ export default function Service({ id, admin, onChange }) {
                     <strong>{item.name || item.id}</strong>
                     {item.visibility ? <span className="badge">{item.visibility}</span> : null}
                     {item.description ? <small>{item.description}</small> : null}
+                    <OpenLink className="tiny" href={item.open_url}>
+                      Open in {svc.name}
+                    </OpenLink>
                   </li>
                 ))}
                 {items.length === 0 ? <li className="muted">None yet.</li> : null}
@@ -210,6 +230,11 @@ export default function Service({ id, admin, onChange }) {
                   <Status value={link.status} />
                 </td>
                 <td className="muted">{link.detail}</td>
+                <td>
+                  <OpenLink className="tiny" href={link.open_url}>
+                    {link.open_label || "Go there now"}
+                  </OpenLink>
+                </td>
               </tr>
             ))}
           </tbody>

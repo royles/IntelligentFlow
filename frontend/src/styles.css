@@ -985,3 +985,15 @@ a.card:hover { text-decoration: none; border-color: var(--accent); }
 .react-flow__controls button svg { fill: currentColor; }
 .link-row .toolbar { flex-wrap: nowrap; flex: none; }
 .panel .stack + h3, .panel .caps + .endpoint { margin-top: 1.25rem; }
+
+.open-link { display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
+.open-link.button-link { padding: 0.45rem 0.85rem; border: 1px solid var(--accent); border-radius: var(--radius); font-weight: 600; }
+.open-link.button-link:hover { text-decoration: none; background: var(--surface); }
+.open-link.go-there { margin-top: 0.3rem; font-size: 0.85rem; font-weight: 600; }
+.service-card { position: relative; }
+.service-card:hover { border-color: var(--accent); }
+.service-card .stretched { color: inherit; }
+.service-card .stretched::after { content: ""; position: absolute; inset: 0; }
+.service-card .stretched:hover { text-decoration: none; }
+.service-card .card-open { position: relative; z-index: 1; margin-left: auto; }
+.page-links { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin: 0 0 0.6rem; font-size: 0.85rem; color: var(--muted); }

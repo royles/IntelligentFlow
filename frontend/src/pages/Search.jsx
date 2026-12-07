@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { api, paths, peek } from "../api"
-import { CAPABILITY_LABELS, Copy, Icon, KindMark, Status } from "../components"
+import { CAPABILITY_LABELS, Copy, Icon, KindMark, OpenLink, Status } from "../components"
 
 const TYPES = [
   ["", "Everything"],
@@ -82,7 +82,10 @@ export default function Search({ initial }) {
               </p>
               {item.description ? <p className="hint">{item.description}</p> : null}
               <p className="result-where">
-                <a href={`#/services/${item.service_id}`}>{item.service}</a> <Status value={item.status} />
+                <a href={`#/services/${item.service_id}`}>{item.service}</a> <Status value={item.status} />{" "}
+                <OpenLink className="tiny" href={item.open_url}>
+                  {item.type === "service" ? `Open ${item.service}` : `Open in ${item.service}`}
+                </OpenLink>
                 {item.use.mcp_url ? (
                   <>
                     {" "}
