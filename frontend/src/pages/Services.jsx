@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react"
-import { api } from "../api"
+import { api, paths, peek } from "../api"
 import { Capabilities, Field, Icon, KindMark, Status, ago } from "../components"
 
+const discoveryOf = (reply) => (reply ? { ...reply.cloudera_ai, seeds: reply.seeds, announce: reply.announce } : null)
+
 export default function Services({ admin, services, onChange }) {
-  const [discovery, setDiscovery] = useState(null)
+  const [discovery, setDiscovery] = useState(() => discoveryOf(peek(paths.discover)))
   const [adding, setAdding] = useState(false)
 
   useEffect(() => {
-    if (admin) api.discoverStatus().then((reply) => setDiscovery({ ...reply.cloudera_ai, seeds: reply.seeds, announce: reply.announce })).catch(() => {})
+    if (admin) api.discoverStatus().then((reply) => setDiscovery(discoveryOf(reply))).catch(() => {})
   }, [admin])
 
   return (

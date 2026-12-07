@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react"
-import { api } from "../api"
+import { api, paths, peek } from "../api"
 import { Icon, Status, ago } from "../components"
 
 const KIND_LABEL = { mcp_tools: "MCP tools", models: "Shared model", flow: "Blueprint flow", peers: "Peer list" }
 
 export default function Links({ admin }) {
-  const [links, setLinks] = useState(null)
   const [showRemoved, setShowRemoved] = useState(false)
+  const [links, setLinks] = useState(() => peek(paths.links(false))?.links ?? null)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState("")
 

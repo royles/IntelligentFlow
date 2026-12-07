@@ -66,13 +66,18 @@ def normalise_url(value: str) -> str:
 
 # --- storage -----------------------------------------------------------------------------------
 
+_table = db.TableCache("SELECT * FROM services ORDER BY lower(name)")
+
+
 def _row(service_id: str):
-    with db.connection() as conn:
-        row = conn.execute("SELECT * FROM services WHERE id = ? OR lower(name) = lower(?) ORDER BY id = ? DESC",
-                           (service_id, service_id, service_id)).fetchone()
-    if row is None:
+    found = _table.all()
+    match = next((item for item in found if item["id"] == service_id), None)
+    if match is None:
+        wanted = str(service_id).lower()
+        match = next((item for item in found if item["name"].lower() == wanted), None)
+    if match is None:
         raise NotFound("No such service.")
-    return row
+    return match
 
 
 def row(service_id: str):
@@ -80,9 +85,7 @@ def row(service_id: str):
 
 
 def rows(enabled_only: bool = False) -> list:
-    with db.connection() as conn:
-        found = conn.execute("SELECT * FROM services ORDER BY lower(name)").fetchall()
-    return [item for item in found if item["enabled"] or not enabled_only]
+    return [item for item in _table.all() if item["enabled"] or not enabled_only]
 
 
 def list_services() -> list[dict]:
@@ -94,8 +97,7 @@ def get(service_id: str) -> dict:
 
 
 def by_url(base_url: str):
-    with db.connection() as conn:
-        return conn.execute("SELECT * FROM services WHERE base_url = ?", (base_url,)).fetchone()
+    return next((item for item in _table.all() if item["base_url"] == base_url), None)
 
 
 def client_for(row) -> ServiceClient:

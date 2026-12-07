@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react"
-import { api } from "../api"
+import { api, paths, peek } from "../api"
 import { Copy } from "../components"
 
 export default function Connect() {
-  const [info, setInfo] = useState(null)
+  const [info, setInfo] = useState(() => peek(paths.connect) ?? null)
   const [error, setError] = useState("")
   const origin = window.location.origin
 

@@ -7,6 +7,8 @@ async function request(path, options = {}) {
   const headers = { ...(options.headers || {}), "Content-Type": "application/json" }
   if (csrf && options.method && options.method !== "GET") headers["X-CSRF-Token"] = csrf
   const response = await fetch(path, { ...options, headers, credentials: "same-origin" })
+  // A change makes any read already on its way out of date, so the next read starts afresh.
+  if (options.method && options.method !== "GET") inflight.clear()
   if (response.status === 401 && !path.startsWith("/api/auth/")) {
     forget()
     window.dispatchEvent(new Event("intelligentflow:signed-out"))
@@ -51,29 +53,35 @@ export const peek = (path) => recent.get(path)
 export const forget = () => recent.clear()
 
 const enc = encodeURIComponent
-export const paths = {
-  overview: "/api/overview",
-  services: "/api/services",
-  service: (id) => `/api/services/${enc(id)}`,
-  recommendations: "/api/recommendations",
-  links: "/api/links",
-}
-
-const json = (method, payload) => ({ method, body: JSON.stringify(payload ?? {}) })
 const query = (params) => {
   const clean = Object.fromEntries(Object.entries(params || {}).filter(([, value]) => value !== "" && value !== undefined && value !== null && value !== false))
   const text = new URLSearchParams(clean).toString()
   return text ? `?${text}` : ""
 }
 
+export const paths = {
+  overview: "/api/overview",
+  services: "/api/services",
+  service: (id) => `/api/services/${enc(id)}`,
+  recommendations: (params) => `/api/recommendations${query(params)}`,
+  links: (includeRemoved) => `/api/links${query({ include_removed: includeRemoved })}`,
+  topology: "/api/topology",
+  activity: (params) => `/api/activity${query(params)}`,
+  connect: "/api/connect",
+  capabilities: "/api/capabilities",
+  discover: "/api/discover",
+}
+
+const json = (method, payload) => ({ method, body: JSON.stringify(payload ?? {}) })
+
 export const api = {
   health: () => request("/api/health"),
   overview: () => get(paths.overview),
-  capabilities: () => request("/api/capabilities"),
+  capabilities: () => get(paths.capabilities),
   search: (q, types) => request(`/api/search${query({ q, types })}`),
-  topology: () => request("/api/topology"),
-  connect: () => request("/api/connect"),
-  activity: (params) => request(`/api/activity${query(params)}`),
+  topology: () => get(paths.topology),
+  connect: () => get(paths.connect),
+  activity: (params) => get(paths.activity(params)),
 
   listServices: () => get(paths.services),
   getService: (id) => get(paths.service(id)),
@@ -83,16 +91,16 @@ export const api = {
   deleteService: (id) => request(`/api/services/${enc(id)}`, { method: "DELETE" }),
   probeService: (id) => request(`/api/services/${enc(id)}/probe`, { method: "POST" }),
 
-  discoverStatus: () => request("/api/discover"),
+  discoverStatus: () => get(paths.discover),
   discover: (payload) => request("/api/discover", json("POST", payload)),
 
-  recommendations: (params) => request(`/api/recommendations${query(params)}`),
+  recommendations: (params) => get(paths.recommendations(params)),
   dismiss: (key) => request("/api/recommendations/dismiss", json("POST", { key })),
   restore: (key) => request("/api/recommendations/restore", json("POST", { key })),
   planLink: (payload) => request("/api/links/plan", json("POST", payload)),
   applyLink: (payload) => request("/api/links", json("POST", payload)),
   applyReady: (includeFlows) => request("/api/links/apply-ready", json("POST", { include_flows: includeFlows })),
-  listLinks: (includeRemoved) => request(`/api/links${query({ include_removed: includeRemoved })}`),
+  listLinks: (includeRemoved) => get(paths.links(includeRemoved)),
   checkLink: (id) => request(`/api/links/${enc(id)}/check`, { method: "POST" }),
   repairLink: (id) => request(`/api/links/${enc(id)}/repair`, { method: "POST" }),
   removeLink: (id) => request(`/api/links/${enc(id)}`, { method: "DELETE" }),
