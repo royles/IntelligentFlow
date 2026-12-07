@@ -118,7 +118,7 @@ export default function Models() {
     <form className="workspace models" onSubmit={onSave}>
       <div className="section-head">
         <h1>Models</h1>
-        <p>The shared model profile. IntelligentFlow uses it to explain recommendations and can give it to services that have none. Secrets are stored on the server and never shown again.</p>
+        <p>The shared model profile. WeaveFlow uses it to explain recommendations and can give it to services that have none. Secrets are stored on the server and never shown again.</p>
       </div>
       {error ? <p className="banner">{error}</p> : null}
       {notice ? <p className="notice">{notice}</p> : null}

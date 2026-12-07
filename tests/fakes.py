@@ -1,6 +1,6 @@
 """Small in-process stand-ins for DocFlow, ChartFlow and AgentFlow.
 
-Each fake speaks the parts of the real app's API and MCP that IntelligentFlow uses:
+Each fake speaks the parts of the real app's API and MCP that WeaveFlow uses:
 health, the flow-service manifest, sign-in status, personal tokens, Models settings,
 its resource list, MCP tools (bearer-token protected) and, for AgentFlow, MCP server
 registration (whose test really connects to the registered server) and flows. With

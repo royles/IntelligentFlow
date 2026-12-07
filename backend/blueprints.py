@@ -128,7 +128,7 @@ def build(blueprint: dict, servers: dict[str, str], provider_names: dict[str, st
     used = ", ".join(sorted(set(provider_names.values())))
     return {
         "name": blueprint["name"],
-        "description": f"{blueprint['summary']} Uses {used}. Created by IntelligentFlow.",
+        "description": f"{blueprint['summary']} Uses {used}. Created by WeaveFlow.",
         "goal": blueprint["goal"],
         "spec": {"goal": blueprint["goal"], "nodes": _IO + blueprint["nodes"](tools), "edges": blueprint["edges"]},
         "visibility": "public",

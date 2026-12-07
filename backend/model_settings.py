@@ -1,6 +1,6 @@
 """Provider credentials and the shared model profile (an LLM and a judge).
 
-IntelligentFlow uses the LLM to explain and rank recommendations, and can push
+WeaveFlow uses the LLM to explain and rank recommendations, and can push
 the same profile to services that have no model yet. The sections match the
 `PUT /api/models` body of DocFlow, ChartFlow and AgentFlow.
 

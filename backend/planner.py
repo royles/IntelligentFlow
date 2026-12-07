@@ -21,7 +21,7 @@ import logging
 from backend import blueprints, catalog, db, links, model_settings, models, security, services
 from backend.errors import BadRequest
 
-log = logging.getLogger("intelligentflow")
+log = logging.getLogger("weaveflow")
 _explained: dict[str, dict[str, str]] = {}
 
 

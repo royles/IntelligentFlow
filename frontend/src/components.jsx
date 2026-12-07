@@ -102,7 +102,7 @@ export function Capabilities({ items, needs = false }) {
 }
 
 export function KindMark({ kind, size = 30 }) {
-  const letters = { docflow: "D", chartflow: "C", agentflow: "A", intelligentflow: "I" }
+  const letters = { docflow: "D", chartflow: "C", agentflow: "A", weaveflow: "I" }
   return (
     <span className={`kind-mark ${kind}`} style={{ width: size, height: size, fontSize: size * 0.45 }} aria-hidden="true">
       {letters[kind] || "?"}

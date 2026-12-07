@@ -93,7 +93,7 @@ export default function Service({ id, admin, onChange }) {
             </p>
           ) : null}
           <p className="hint">
-            {profile.source === "manifest" ? "From the service's own manifest." : profile.source === "built-in" ? "From IntelligentFlow's built-in profile for this app." : "Inferred from its tools."}
+            {profile.source === "manifest" ? "From the service's own manifest." : profile.source === "built-in" ? "From WeaveFlow's built-in profile for this app." : "Inferred from its tools."}
           </p>
           <ul className="cap-list">
             {(profile.provides || []).map((item) => (

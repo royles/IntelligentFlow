@@ -11,7 +11,7 @@ function ServiceNode({ data }) {
     <div className={`map-node ${data.type} ${data.status}`}>
       <Handle type="target" position={Position.Left} />
       <div className="map-node-head">
-        {data.type === "flow" ? <span className="kind-mark flow">F</span> : <KindMark kind={data.type === "hub" ? "intelligentflow" : data.kind} size={24} />}
+        {data.type === "flow" ? <span className="kind-mark flow">F</span> : <KindMark kind={data.type === "hub" ? "weaveflow" : data.kind} size={24} />}
         <strong>{data.name}</strong>
       </div>
       <Status value={data.status} />

@@ -42,7 +42,7 @@ export default function Connect() {
             <Copy text={config} label="Copy configuration" />
           </section>
           <section className="panel">
-            <h2>IntelligentFlow MCP tools</h2>
+            <h2>WeaveFlow MCP tools</h2>
             <p className="hint">
               At <code>{origin}/mcp</code> (Streamable HTTP, bearer token or OAuth). Agents can use these to find the right service and tool for a task.
             </p>

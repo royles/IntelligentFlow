@@ -5,11 +5,11 @@ import tempfile
 import unittest
 from unittest import mock
 
-os.environ["INTELLIGENTFLOW_DATA_DIR"] = tempfile.mkdtemp(prefix="intelligentflow-test-")
-os.environ["INTELLIGENTFLOW_AUTH"] = "on"
-os.environ["INTELLIGENTFLOW_RECONCILE_SECONDS"] = "0"
-os.environ["INTELLIGENTFLOW_ANNOUNCE_KEY"] = "announce-secret"
-os.environ.pop("INTELLIGENTFLOW_SERVICES", None)
+os.environ["WEAVEFLOW_DATA_DIR"] = tempfile.mkdtemp(prefix="weaveflow-test-")
+os.environ["WEAVEFLOW_AUTH"] = "on"
+os.environ["WEAVEFLOW_RECONCILE_SECONDS"] = "0"
+os.environ["WEAVEFLOW_ANNOUNCE_KEY"] = "announce-secret"
+os.environ.pop("WEAVEFLOW_SERVICES", None)
 
 import httpx
 
@@ -352,7 +352,7 @@ class HubTests(unittest.TestCase):
     def test_discovery_documents_are_public(self):
         anonymous = self.enterContext(httpx.Client(base_url=self.base, timeout=30))
         manifest = anonymous.get("/.well-known/flow-service.json").json()
-        self.assertEqual(manifest["kind"], "intelligentflow")
+        self.assertEqual(manifest["kind"], "weaveflow")
         directory = anonymous.get("/.well-known/flow-directory.json").json()
         names = {svc["name"] for svc in directory["services"]}
         self.assertTrue({"DocFlow", "ChartFlow", "AgentFlow"} <= names)

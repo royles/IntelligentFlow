@@ -1,12 +1,12 @@
 """The background loop: probe every service, check every link, and optionally act.
 
-- `INTELLIGENTFLOW_RECONCILE_SECONDS` (default 300, 0 off): how often.
-- `INTELLIGENTFLOW_AUTO_CONNECT` (default off): apply ready MCP tool links on its own.
+- `WEAVEFLOW_RECONCILE_SECONDS` (default 300, 0 off): how often.
+- `WEAVEFLOW_AUTO_CONNECT` (default off): apply ready MCP tool links on its own.
   Model and blueprint recommendations are never applied automatically, because they
   change what a service's users see.
-- `INTELLIGENTFLOW_AUTO_PEERS` (default on): tell every service that keeps a list of
+- `WEAVEFLOW_AUTO_PEERS` (default on): tell every service that keeps a list of
   peers about the others. It shares names, URLs and capabilities only, so it is safe to do unasked.
-- `INTELLIGENTFLOW_AUTO_REPAIR` (default on): repair MCP tool links whose token is about
+- `WEAVEFLOW_AUTO_REPAIR` (default on): repair MCP tool links whose token is about
   to expire, or that broke in a way a new token or MCP server entry fixes (revoked token,
   deleted or disabled entry, refused credentials). A link broken because one service cannot
   reach the other is only checked again: repairing would change nothing. After a failed
@@ -22,7 +22,7 @@ from backend import activity, links, planner, services
 from backend.errors import BadRequest
 from backend.settings import env_flag, reconcile_seconds
 
-log = logging.getLogger("intelligentflow")
+log = logging.getLogger("weaveflow")
 _stop = threading.Event()
 _thread: threading.Thread | None = None
 _lock = threading.Lock()
@@ -100,7 +100,7 @@ def start() -> None:
     if not interval or (_thread and _thread.is_alive()):
         return
     _stop.clear()
-    _thread = threading.Thread(target=_loop, args=(interval,), name="intelligentflow-reconcile", daemon=True)
+    _thread = threading.Thread(target=_loop, args=(interval,), name="weaveflow-reconcile", daemon=True)
     _thread.start()
 
 

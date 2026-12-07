@@ -56,7 +56,7 @@ export default function Overview({ admin, onChange }) {
         <section className="panel hero">
           <h2>Find your services</h2>
           <p>
-            Add DocFlow, ChartFlow, AgentFlow or any app that publishes <code>/.well-known/flow-service.json</code>. IntelligentFlow reads what each
+            Add DocFlow, ChartFlow, AgentFlow or any app that publishes <code>/.well-known/flow-service.json</code>. WeaveFlow reads what each
             one offers and needs, then recommends how to connect them, and can connect them for you.
           </p>
           {admin ? <DiscoverPanel discovery={data.discovery} onDone={() => { onChange(); load() }} /> : <p className="muted">Ask an admin to add services.</p>}

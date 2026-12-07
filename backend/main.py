@@ -21,7 +21,7 @@ from backend.security.middleware import PUBLIC_API, SecurityMiddleware, base_url
 from backend.settings import ROOT
 
 DIST = ROOT / "frontend" / "dist"
-log = logging.getLogger("intelligentflow")
+log = logging.getLogger("weaveflow")
 
 accesslog.install()
 PUBLIC_API.add("/api/announce")
@@ -49,9 +49,9 @@ async def lifespan(_app: FastAPI):
     reconcile.stop()
 
 
-API_DESCRIPTION = """REST API for IntelligentFlow: discover Flow services, see what should be connected, connect them and keep them healthy.
+API_DESCRIPTION = """REST API for WeaveFlow: discover Flow services, see what should be connected, connect them and keep them healthy.
 
-**Signed in to IntelligentFlow in this browser?** Then everything on this page works with your own session, including writes.
+**Signed in to WeaveFlow in this browser?** Then everything on this page works with your own session, including writes.
 
 **External clients use an API token.** Press **Authorize** and paste the token (without the word Bearer). Make one on the
 app's **Access** page (choose the `api` audience), or `POST /api/auth/tokens`. From curl:
@@ -61,7 +61,7 @@ app's **Access** page (choose the `api` audience), or `POST /api/auth/tokens`. F
 Anyone can read `/.well-known/flow-directory.json`: every registered service, what it offers and its MCP URL."""
 
 app = FastAPI(
-    title="IntelligentFlow",
+    title="WeaveFlow",
     description=API_DESCRIPTION,
     lifespan=lifespan,
     redirect_slashes=False,
@@ -83,7 +83,7 @@ _CSRF_FOR_DOCS = """
 
 @app.get("/docs", include_in_schema=False)
 def docs() -> HTMLResponse:
-    page = get_swagger_ui_html(openapi_url="openapi.json", title="IntelligentFlow API", swagger_ui_parameters=app.swagger_ui_parameters).body.decode()
+    page = get_swagger_ui_html(openapi_url="openapi.json", title="WeaveFlow API", swagger_ui_parameters=app.swagger_ui_parameters).body.decode()
     return HTMLResponse(page.replace("    const ui = SwaggerUIBundle({", _CSRF_FOR_DOCS, 1))
 
 
@@ -219,7 +219,7 @@ def search_catalog(q: str = "", types: str = "", limit: int = 50) -> dict:
 @app.get("/api/topology")
 async def topology() -> dict:
     def build():
-        nodes = [{"id": links.HUB, "type": "hub", "name": "IntelligentFlow", "status": "up"}]
+        nodes = [{"id": links.HUB, "type": "hub", "name": "WeaveFlow", "status": "up"}]
         for svc in services.list_services():
             nodes.append({"id": svc["id"], "type": "service", "name": svc["name"], "kind": svc["kind"], "status": svc["status"],
                           "provides": svc["provides"], "consumes": svc["consumes"], "tool_count": svc["tool_count"]})
@@ -303,7 +303,7 @@ def discover_status() -> dict:
 
 @app.post("/api/discover")
 async def discover(payload: dict) -> dict:
-    """`{"source": "cloudera-ai", "all_projects": false}` scans the workspace; `{"source": "environment"}` registers INTELLIGENTFLOW_SERVICES."""
+    """`{"source": "cloudera-ai", "all_projects": false}` scans the workspace; `{"source": "environment"}` registers WEAVEFLOW_SERVICES."""
     source = str(payload.get("source") or "cloudera-ai")
     if source == "environment":
         return await _threaded(lambda: _registry_changed({"added": discovery.register_seeds()}))
@@ -478,7 +478,7 @@ def index():
     page = DIST / "index.html"
     if page.is_file():
         return FileResponse(page, headers=NO_CACHE)
-    return {"message": "IntelligentFlow API is running. Build frontend/ to serve the UI.", "mcp_path": "/mcp"}
+    return {"message": "WeaveFlow API is running. Build frontend/ to serve the UI.", "mcp_path": "/mcp"}
 
 
 @app.get("/{asset_path:path}")

@@ -69,7 +69,7 @@ def _where(row, state: dict) -> tuple[str, str]:
 
 def _name(ref: str) -> str:
     if ref == HUB:
-        return "IntelligentFlow"
+        return "WeaveFlow"
     if ref.startswith("bp:"):
         found = blueprints.get(ref[3:])
         return found["name"] if found else ref
@@ -216,7 +216,7 @@ def plan_mcp(provider_id: str, consumer_id: str) -> dict:
     steps = []
     if ctx["provider_auth"]:
         steps.append(_step("mint_token", f"Mint an MCP token on {p}", p,
-                           f"Named \"IntelligentFlow: {c} uses {p}\", audience mcp, valid {token_days()} days. Only {c} gets it."))
+                           f"Named \"WeaveFlow: {c} uses {p}\", audience mcp, valid {token_days()} days. Only {c} gets it."))
     steps.append(_step("register", f"Register {p} as an MCP server in {c}", c, f"URL {ctx['url']}. An existing entry with this URL is updated, not duplicated."))
     steps.append(_step("test", f"Check that {c} can list {p}'s tools", c, "Uses the consumer's own test endpoint, so it proves the real network path."))
     blockers = []
@@ -232,7 +232,7 @@ def _mint(ctx: dict) -> tuple[str, str]:
     provider, consumer = ctx["provider"], ctx["consumer"]
     method, path = catalog.route(ctx["tokens"].get("create") or "POST /api/auth/tokens")
     body = services.client_for(provider).request(method, path, {
-        "audience": ["mcp"], "days": token_days(), "name": f"IntelligentFlow: {consumer['name']} uses {provider['name']}"[:80],
+        "audience": ["mcp"], "days": token_days(), "name": f"WeaveFlow: {consumer['name']} uses {provider['name']}"[:80],
     })
     if not body or not body.get("token"):
         raise ServiceError(f"{provider['name']} did not return a token.")
@@ -559,7 +559,7 @@ def apply_flow(blueprint_id: str, consumer_id: str) -> dict:
     old = db.loads(existing["state"], {}) if existing else {}
     try:
         if old.get("flow_id") and client.status(catalog.route(ctx["flows"]["get"], id=old["flow_id"])[1], auth=True) == 200:
-            flow = client.request("PUT", catalog.route(ctx["flows"]["get"], id=old["flow_id"])[1], {**document, "note": "Updated by IntelligentFlow"})
+            flow = client.request("PUT", catalog.route(ctx["flows"]["get"], id=old["flow_id"])[1], {**document, "note": "Updated by WeaveFlow"})
         else:
             flow = client.request(*catalog.route(ctx["flows"]["create"]), document)
     except ServiceError as exc:
@@ -639,7 +639,7 @@ def plan_peers(consumer_id: str) -> dict:
 
 
 def _write_peers(ctx: dict, entries: list[dict]) -> None:
-    body = {"registry": {"name": "IntelligentFlow", "url": security.env("PUBLIC_URL").rstrip("/")}, "peers": entries}
+    body = {"registry": {"name": "WeaveFlow", "url": security.env("PUBLIC_URL").rstrip("/")}, "peers": entries}
     services.client_for(ctx["consumer"]).request(*catalog.route(ctx["spec"]["write"]), body)
 
 
