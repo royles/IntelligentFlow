@@ -27,7 +27,7 @@ from urllib.parse import urlsplit
 from backend import activity, blueprints, catalog, db, model_settings, models, security, services
 from backend.client import ServiceClient, ServiceError
 from backend.errors import BadRequest, NotFound
-from backend.settings import token_days
+from backend.settings import request_timeout, token_days
 
 KINDS = ("mcp_tools", "models", "flow", "peers")
 HUB = "hub"
@@ -241,11 +241,31 @@ def _register(ctx: dict, token: str, existing_id: str = "") -> tuple[str, bool]:
     return created["id"], True
 
 
+def _test_timeout() -> float:
+    """The consumer has to reach the provider while the hub waits, so allow for its own timeouts too."""
+    return max(request_timeout() * 3, 60)
+
+
 def _test(ctx: dict, server_id: str) -> dict:
     method, path = catalog.route(ctx["spec"]["test"], id=server_id)
-    result = services.client_for(ctx["consumer"]).request(method, path, {}) or {}
+    c, p = ctx["consumer"]["name"], ctx["provider"]["name"]
+    try:
+        result = services.client_for(ctx["consumer"]).request(method, path, {}, timeout=_test_timeout()) or {}
+    except ServiceError as exc:
+        if exc.timed_out:
+            raise ServiceError(f"{c} did not finish testing {p}'s MCP endpoint ({ctx['url']}) within {int(_test_timeout())}s. "
+                               f"{c} is probably unable to reach that address from where it runs.", timed_out=True) from None
+        raise
     return {"ok": bool(result.get("ok")), "detail": str(result.get("detail") or ""), "tools": [t.get("name") for t in result.get("tools") or []],
             "latency_ms": result.get("latency_ms")}
+
+
+_UNREACHABLE = ("did not answer", "could not be reached", "did not finish", "timed out", "Timeout", "ConnectError")
+
+
+def _unreachable(text: str) -> bool:
+    """A failure that a new token or MCP server entry cannot fix: one side cannot reach the other."""
+    return any(marker in text for marker in _UNREACHABLE)
 
 
 def apply_mcp(provider_id: str, consumer_id: str) -> dict:
@@ -265,17 +285,28 @@ def apply_mcp(provider_id: str, consumer_id: str) -> dict:
             raise ServiceError(f"{ctx['consumer']['name']} could not reach {ctx['provider']['name']}: {result['detail']}"
                                + (f" {ctx['warnings'][0]}" if ctx["warnings"] else ""))
     except (ServiceError, KeyError, TypeError) as exc:
+        message = str(exc) if isinstance(exc, ServiceError) else f"Unexpected reply: {exc}"
         if server_id and created:
             _quietly(lambda: services.client_for(ctx["consumer"]).request(*catalog.route(ctx["spec"]["delete"], id=server_id), ok=(200, 204, 404)))
-        _quietly(lambda: _revoke(ctx["provider"], ctx["tokens"], token_id))
-        message = str(exc) if isinstance(exc, ServiceError) else f"Unexpected reply: {exc}"
+            _quietly(lambda: _revoke(ctx["provider"], ctx["tokens"], token_id))
+        elif server_id:
+            # The existing entry already holds the new token. Revoking it would leave the entry with a dead
+            # token, so keep it, retire the old one, and record the link as broken until a check passes.
+            if old_state.get("token_id") and old_state["token_id"] != token_id:
+                _quietly(lambda: _revoke(ctx["provider"], ctx["tokens"], old_state["token_id"]))
+            _save("mcp_tools", ctx["provider"]["id"], ctx["consumer"]["id"], "broken", message[:1000], {
+                **old_state, "server_id": server_id, "created_server": old_state.get("created_server", False), "token_id": token_id,
+                "token_expires_at": db.now_ms() + token_days() * 86_400_000 if token_id else None, "mcp_url": ctx["url"],
+                "repairable": not _unreachable(message)})
+        else:
+            _quietly(lambda: _revoke(ctx["provider"], ctx["tokens"], token_id))
         activity.record("link.failed", f"Could not link {ctx['consumer']['name']} to {ctx['provider']['name']}: {message}", ctx["consumer"]["id"], False)
         raise BadRequest(message) from None
     if old_state.get("token_id") and old_state.get("token_id") != token_id:
         _quietly(lambda: _revoke(ctx["provider"], ctx["tokens"], old_state["token_id"]))
     state = {"server_id": server_id, "created_server": created or old_state.get("created_server", False), "token_id": token_id,
              "token_expires_at": db.now_ms() + token_days() * 86_400_000 if token_id else None, "mcp_url": ctx["url"],
-             "tools": result["tools"], "latency_ms": result["latency_ms"]}
+             "tools": result["tools"], "latency_ms": result["latency_ms"], "repairable": False}
     link = _save("mcp_tools", ctx["provider"]["id"], ctx["consumer"]["id"], "active", f"{len(result['tools'])} tools reachable.", state)
     activity.record("link.applied", f"{ctx['consumer']['name']} now uses {ctx['provider']['name']}'s {len(result['tools'])} MCP tools.",
                     ctx["consumer"]["id"], detail={"link": link["id"], "server_id": server_id, "token_id": token_id})
@@ -288,7 +319,11 @@ def check_mcp(row) -> dict:
         ctx = _mcp_context(row["provider_id"], row["consumer_id"])
     except (BadRequest, NotFound) as exc:
         return _set_status(row, "broken", str(exc))
-    problems = []
+    down = [side["name"] for side in (ctx["provider"], ctx["consumer"]) if side["status"] == "down"]
+    if down:
+        state["repairable"] = False
+        return _transition(row, "broken", f"Waiting for {' and '.join(down)}, which is not answering.", state)
+    problems, unreachable = [], False
     try:
         servers = {item["id"]: item for item in _servers(ctx["consumer"], ctx["spec"])}
         server = servers.get(state.get("server_id"))
@@ -308,9 +343,12 @@ def check_mcp(row) -> dict:
             result = _test(ctx, state["server_id"])
             state["tools"], state["latency_ms"] = result["tools"], result["latency_ms"]
             if not result["ok"]:
-                problems.append(result["detail"] or "The test failed.")
+                problems.append(f"{ctx['consumer']['name']} could not use {ctx['provider']['name']}'s MCP endpoint: {result['detail'] or 'the test failed.'}")
+                unreachable = _unreachable(result["detail"])
     except ServiceError as exc:
         problems.append(str(exc))
+        unreachable = exc.timed_out or exc.status == 0
+    state["repairable"] = bool(problems) and not unreachable
     if problems:
         return _transition(row, "broken", " ".join(problems), state)
     status = "expiring" if state.get("expiring") else "active"
@@ -496,10 +534,13 @@ def check_flow(row) -> dict:
         return _transition(row, "broken", "The flow was deleted.", state)
     if code != 200:
         return _transition(row, "broken", f"Reading the flow answered {code or 'no response'}.", state)
-    for provider_id in set((state.get("providers") or {}).values()):
+    for provider_id in sorted(set((state.get("providers") or {}).values())):
         tool_link = find("mcp_tools", provider_id, row["consumer_id"])
-        if tool_link is None or tool_link["status"] == "broken":
+        if tool_link is None or tool_link["status"] == "removed":
             return _transition(row, "broken", f"The flow's tools from {_name(provider_id)} are not linked.", state)
+        if tool_link["status"] == "broken":
+            return _transition(row, "broken", f"Waiting for the {_name(row['consumer_id'])} / {_name(provider_id)} tools link, "
+                                              f"which is broken: {tool_link['detail']}", state)
     return _transition(row, "active", f"Flow {state.get('flow_name')} is ready.", state)
 
 
@@ -651,9 +692,13 @@ def check(link_id: str) -> dict:
     return {"mcp_tools": check_mcp, "models": check_models, "flow": check_flow, "peers": check_peers}[row["kind"]](row)
 
 
+# Flows depend on their tool links, so those are checked first and a flow's status is never a pass behind.
+_CHECK_ORDER = {"mcp_tools": 0, "models": 1, "peers": 2, "flow": 3}
+
+
 def check_all() -> list[dict]:
     results = []
-    for link in list_links():
+    for link in sorted(list_links(), key=lambda item: _CHECK_ORDER.get(item["kind"], 9)):
         try:
             results.append(check(link["id"]))
         except Exception as exc:  # one bad link must not stop the others being checked
