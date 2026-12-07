@@ -41,6 +41,8 @@ CAPABILITIES = {
     "mcp.tools": {"label": "Uses MCP tools", "group": "Needs",
                   "help": "Can register other services' MCP endpoints so its agents can call their tools."},
     "llm.models": {"label": "Needs a model", "group": "Needs", "help": "Uses an LLM, set through its Models settings."},
+    "registry.peers": {"label": "Knows its peers", "group": "Needs",
+                       "help": "Keeps a list of the other Flow services from a registry, so its users and agents know what else exists."},
 }
 
 PROVIDES = [key for key, value in CAPABILITIES.items() if value["group"] != "Needs"]

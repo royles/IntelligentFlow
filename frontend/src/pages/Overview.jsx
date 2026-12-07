@@ -111,7 +111,7 @@ export default function Overview({ admin, onChange }) {
               <ul className="rec-mini">
                 {data.top.map((rec) => (
                   <li key={rec.key}>
-                    <Icon name={rec.kind === "flow" ? "flow" : rec.kind === "models" ? "cpu" : "link"} size={15} />
+                    <Icon name={{ flow: "flow", models: "cpu", peers: "users" }[rec.kind] || "link"} size={15} />
                     <span>
                       <strong>{rec.title}</strong>
                       <small>{rec.reason}</small>

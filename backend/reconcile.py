@@ -4,6 +4,8 @@
 - `INTELLIGENTFLOW_AUTO_CONNECT` (default off): apply ready MCP tool links on its own.
   Model and blueprint recommendations are never applied automatically, because they
   change what a service's users see.
+- `INTELLIGENTFLOW_AUTO_PEERS` (default on): tell every service that keeps a list of
+  peers about the others. It shares names, URLs and capabilities only, so it is safe to do unasked.
 - `INTELLIGENTFLOW_AUTO_REPAIR` (default on): repair links that broke or whose token
   is about to expire, by minting a new token and updating the consumer.
 """
@@ -26,6 +28,10 @@ def auto_connect() -> bool:
     return env_flag("AUTO_CONNECT", False)
 
 
+def auto_peers() -> bool:
+    return env_flag("AUTO_PEERS", True)
+
+
 def auto_repair() -> bool:
     return env_flag("AUTO_REPAIR", True)
 
@@ -38,14 +44,15 @@ def run_once() -> dict:
         repaired, connected = [], []
         if auto_repair():
             for link in checked:
-                if link["status"] in ("broken", "expiring") and link["kind"] == "mcp_tools":
+                if link["status"] in ("broken", "expiring") and link["kind"] in ("mcp_tools", "peers"):
                     try:
                         repaired.append(links.repair(link["id"])["id"])
                     except BadRequest as exc:
                         log.info("Could not repair link %s: %s", link["id"], exc)
-        if auto_connect():
+        kinds = ({"mcp_tools"} if auto_connect() else set()) | ({"peers"} if auto_peers() else set())
+        if kinds:
             for rec in planner.recommendations()["recommendations"]:
-                if rec["kind"] == "mcp_tools" and rec["ready"]:
+                if rec["kind"] in kinds and rec["ready"]:
                     try:
                         connected.append(links.apply(rec["kind"], rec["provider_id"], rec["consumer_id"])["id"])
                     except BadRequest as exc:
@@ -84,4 +91,4 @@ def stop() -> None:
 
 
 def status() -> dict:
-    return {"interval_seconds": reconcile_seconds(), "auto_connect": auto_connect(), "auto_repair": auto_repair(), "last_run": last_run}
+    return {"interval_seconds": reconcile_seconds(), "auto_connect": auto_connect(), "auto_peers": auto_peers(), "auto_repair": auto_repair(), "last_run": last_run}

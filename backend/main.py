@@ -243,6 +243,12 @@ async def topology() -> dict:
 
 # --- services ----------------------------------------------------------------------------------
 
+def _registry_changed(result):
+    """Services that keep a list of peers hear about additions straight away, not at the next check."""
+    links.refresh_peers()
+    return result
+
+
 @app.get("/api/services")
 def list_services() -> dict:
     return {"services": services.list_services()}
@@ -250,7 +256,7 @@ def list_services() -> dict:
 
 @app.post("/api/services", status_code=201)
 async def create_service(payload: dict) -> dict:
-    return await _threaded(lambda: services.create(payload))
+    return await _threaded(lambda: _registry_changed(services.create(payload)))
 
 
 @app.post("/api/services/inspect")
@@ -273,7 +279,14 @@ async def update_service(service_id: str, payload: dict) -> dict:
 
 @app.delete("/api/services/{service_id}", status_code=204)
 def delete_service(service_id: str) -> None:
-    _call(lambda: services.delete(service_id))
+    def remove():
+        current = services.get(service_id)
+        if not services.blocking_links(current["id"]):
+            links.drop_peers(current["id"])
+        services.delete(current["id"])
+        links.refresh_peers()
+
+    _call(remove)
 
 
 @app.post("/api/services/{service_id}/probe")
@@ -293,15 +306,15 @@ async def discover(payload: dict) -> dict:
     """`{"source": "cloudera-ai", "all_projects": false}` scans the workspace; `{"source": "environment"}` registers INTELLIGENTFLOW_SERVICES."""
     source = str(payload.get("source") or "cloudera-ai")
     if source == "environment":
-        return await _threaded(lambda: {"added": discovery.register_seeds()})
-    return await _threaded(lambda: discovery.scan_cai(bool(payload.get("all_projects"))))
+        return await _threaded(lambda: _registry_changed({"added": discovery.register_seeds()}))
+    return await _threaded(lambda: _registry_changed(discovery.scan_cai(bool(payload.get("all_projects")))))
 
 
 @app.post("/api/announce")
 async def announce(payload: dict, request: Request) -> dict:
     """A service announcing itself, with the shared key in `X-Announce-Key`. Public; refused unless the hub has a key set."""
     key = request.headers.get("x-announce-key", "")
-    return await _threaded(lambda: discovery.announce(payload, key))
+    return await _threaded(lambda: _registry_changed(discovery.announce(payload, key)))
 
 
 # --- recommendations, links and blueprints -----------------------------------------------------
@@ -358,15 +371,15 @@ async def apply_link(payload: dict) -> dict:
 
 @app.post("/api/links/apply-ready")
 async def apply_ready(payload: dict | None = None) -> dict:
-    """Apply every connection that has no blockers: MCP tool links, then shared models.
+    """Apply every connection that has no blockers: MCP tool links, shared models, then peer lists.
 
     Blueprint flows add something users will see, so they are only included with `{"include_flows": true}`.
     """
-    kinds = {"mcp_tools", "models"} | ({"flow"} if (payload or {}).get("include_flows") else set())
+    kinds = {"mcp_tools", "models", "peers"} | ({"flow"} if (payload or {}).get("include_flows") else set())
 
     def run():
         done, failed = [], []
-        order = {"mcp_tools": 0, "models": 1, "flow": 2}
+        order = {"mcp_tools": 0, "models": 1, "peers": 2, "flow": 3}
         for rec in sorted(planner.recommendations()["recommendations"], key=lambda r: order[r["kind"]]):
             if not rec["ready"] or rec["kind"] not in kinds:
                 continue

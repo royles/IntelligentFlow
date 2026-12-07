@@ -73,6 +73,7 @@ export const CAPABILITY_LABELS = {
   "feedback.rate": "Record feedback",
   "mcp.tools": "Uses MCP tools",
   "llm.models": "Needs a model",
+  "registry.peers": "Knows its peers",
   "catalog.search": "Search the catalog",
   "catalog.manage": "Manage connections",
 }

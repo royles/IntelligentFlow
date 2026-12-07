@@ -6,6 +6,8 @@ The rules are deterministic, so the same registry always gives the same advice:
   MCP tools are useful to an agent: grounded answers, charts, queries, other flows.
 - A service that needs a model and has none should use the hub's shared model.
 - An AgentFlow that can reach the right capabilities can have a blueprint flow made.
+- A service that keeps a list of peers (`registry.peers`) should be told about the others,
+  so every app, not only AgentFlow, knows what else is in the workspace.
 - Advisories point at what stops the hub helping: a service that is down, or one
   with no admin token.
 
@@ -112,6 +114,17 @@ def recommendations(include_dismissed: bool = False) -> dict:
                     "reason": f"{row['name']} has no LLM, so its answers, plans or judging are switched off. "
                               f"Use the hub's {cfg['llm']['provider']} {cfg['llm']['model']}.",
                 })
+
+    for row in rows:
+        others = [other["name"] for other in rows if other["id"] != row["id"]]
+        if "registry.peers" not in catalog.consumed(profiles[row["id"]]) or not others or _linked("peers", links.HUB, row["id"]):
+            continue
+        recs.append({
+            "key": f"peers:hub:{row['id']}", "kind": "peers", "provider_id": links.HUB, "consumer_id": row["id"],
+            "score": 0.85, "capabilities": ["registry.peers"], "title": f"Tell {row['name']} about the other services",
+            "reason": f"{row['name']} can keep a list of the other Flow services ({', '.join(sorted(others))}), with what each offers "
+                      "and its MCP URL, so its users and agents know what else is available. No tokens are shared.",
+        })
 
     for consumer in rows:
         profile = profiles[consumer["id"]]

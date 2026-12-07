@@ -146,11 +146,17 @@ def update(service_id: str, payload: dict) -> dict:
     return get(current["id"])
 
 
+def blocking_links(service_id: str) -> int:
+    """Links that must be undone before the service is removed. Peer lists are cleaned up by themselves."""
+    with db.connection() as conn:
+        return conn.execute("SELECT COUNT(*) FROM links WHERE (provider_id = ? OR consumer_id = ?) AND status != 'removed' AND kind != 'peers'",
+                            (service_id, service_id)).fetchone()[0]
+
+
 def delete(service_id: str) -> None:
     current = _row(service_id)
+    linked = blocking_links(current["id"])
     with db.connection() as conn:
-        linked = conn.execute("SELECT COUNT(*) FROM links WHERE (provider_id = ? OR consumer_id = ?) AND status != 'removed'",
-                              (current["id"], current["id"])).fetchone()[0]
         if linked:
             raise BadRequest(f"{current['name']} still has {linked} link(s). Remove them first, so the tokens and settings they made are cleaned up.")
         conn.execute("DELETE FROM services WHERE id = ?", (current["id"],))

@@ -122,7 +122,7 @@ class HubTests(unittest.TestCase):
         return found[0] if found else None
 
     def remove_all_links(self) -> None:
-        for kind in ("flow", "models", "mcp_tools"):
+        for kind in ("flow", "models", "mcp_tools", "peers"):
             for link in self.admin.get("/api/links").json()["links"]:
                 if link["kind"] == kind:
                     self.assertEqual(self.admin.delete(f"/api/links/{link['id']}").status_code, 200)
@@ -240,7 +240,7 @@ class HubTests(unittest.TestCase):
     def test_apply_ready_skips_blueprints_unless_asked(self):
         reply = self.admin.post("/api/links/apply-ready", json={})
         self.assertEqual(reply.status_code, 200, reply.text)
-        self.assertEqual(len(reply.json()["applied"]), 2)
+        self.assertEqual(sorted(link["kind"] for link in reply.json()["applied"]), ["mcp_tools", "mcp_tools", "peers", "peers", "peers"])
         self.assertEqual(self.agent.flows, {})
 
     def test_the_shared_model_is_pushed_tested_and_undone(self):
@@ -327,6 +327,44 @@ class HubTests(unittest.TestCase):
         edges = {(edge["source"], edge["target"], edge["planned"]) for edge in topo["edges"]}
         self.assertIn((self.ids["docflow"], self.ids["agentflow"], False), edges)
         self.assertIn((self.ids["chartflow"], self.ids["agentflow"], True), edges)
+
+    def test_every_service_is_told_about_the_others(self):
+        recs = self.recs()
+        for kind in ("docflow", "chartflow", "agentflow"):
+            self.assertTrue(recs[f"peers:hub:{self.ids[kind]}"]["ready"])
+        reply = self.admin.post("/api/links/apply-ready", json={})
+        self.assertEqual(reply.status_code, 200, reply.text)
+        names = {fake.kind: sorted(peer["name"] for peer in fake.peers["peers"]) for fake in (self.doc, self.chart, self.agent)}
+        self.assertEqual(names["docflow"], ["AgentFlow", "ChartFlow"])
+        self.assertEqual(names["agentflow"], ["ChartFlow", "DocFlow"])
+        chart = next(peer for peer in self.doc.peers["peers"] if peer["name"] == "ChartFlow")
+        self.assertEqual(chart["mcp_url"], f"{self.chart.url}/mcp")
+        self.assertIn("chart.render", chart["provides"])
+        self.assertNotIn("token", str(self.doc.peers).lower())
+
+    def test_peer_lists_follow_the_registry(self):
+        for kind in ("docflow", "agentflow"):
+            self.admin.post("/api/links", json={"key": f"peers:hub:{self.ids[kind]}"})
+        extra = FakeService("docflow")
+        try:
+            added = self.admin.post("/api/services", json={"base_url": extra.url, "token": extra.admin_token, "name": "Policies"}).json()
+            self.assertIn("Policies", [peer["name"] for peer in self.agent.peers["peers"]])
+            self.admin.post("/api/links", json={"key": f"peers:hub:{added['id']}"})
+            self.assertEqual(len(extra.peers["peers"]), 3)
+            self.assertEqual(self.admin.delete(f"/api/services/{added['id']}").status_code, 204)
+            self.assertNotIn("Policies", [peer["name"] for peer in self.agent.peers["peers"]])
+            self.assertEqual(extra.peers["peers"], [])
+        finally:
+            extra.stop()
+        self.agent.peers = {"registry": None, "peers": []}
+        link = self.link_for("peers", "hub")
+        self.assertEqual(self.admin.post(f"/api/links/{link['id']}/check").json()["status"], "active")
+        self.assertEqual(len(self.agent.peers["peers"]), 2)
+
+    def test_reconcile_shares_the_registry_by_itself(self):
+        result = self.admin.post("/api/reconcile").json()
+        self.assertEqual(len(result["connected"]), 3)
+        self.assertEqual(len(self.chart.peers["peers"]), 2)
 
     def test_a_service_with_links_cannot_be_removed(self):
         self.admin.post("/api/links", json={"key": self.mcp_key("docflow")})
