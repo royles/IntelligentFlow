@@ -114,10 +114,11 @@ def create(payload: dict, source: str = "manual", probe_now: bool = True) -> dic
             "INSERT INTO services (id, name, base_url, source, credential, enabled, owner, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)",
             (service_id, name, url, source, str(payload.get("token") or "").strip(), security.new_owner(), stamp, stamp),
         )
-    activity.record("service.added", f"Added {name} ({url}) from {source}.", service_id)
     if probe_now:
         probe(service_id)
-    return get(service_id)
+    created = get(service_id)
+    activity.record("service.added", f"Added {created['name']} ({url}) from {source}.", service_id)
+    return created
 
 
 def update(service_id: str, payload: dict) -> dict:

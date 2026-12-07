@@ -13,12 +13,15 @@ def _terms(query: str) -> list[str]:
     return [term for term in re.split(r"[^a-z0-9]+", query.lower()) if len(term) > 1]
 
 
-def _score(terms: list[str], *fields: str) -> float:
+def _score(terms: list[str], item: dict) -> float:
+    """Each term counts most in the item's own name, less in its description, least in its service's name."""
     if not terms:
         return 1.0
-    text = " ".join(field.lower() for field in fields if field)
-    hits = sum(1 for term in terms if term in text)
-    return hits / len(terms)
+    fields = [(1.0, item.get("label") or item["name"]), (0.7, f"{item['description']} {item.get('text', '')}"), (0.3, item["service"])]
+    total = 0.0
+    for term in terms:
+        total += max((weight for weight, text in fields if term in (text or "").lower()), default=0.0)
+    return total / len(terms)
 
 
 def entries() -> list[dict]:
@@ -36,7 +39,7 @@ def entries() -> list[dict]:
         for item in profile.get("provides") or []:
             cap = item["capability"]
             meta = catalog.CAPABILITIES.get(cap, {})
-            items.append({"type": "capability", "id": f"{svc['id']}:{cap}", "name": f"{meta.get('label', cap)} ({svc['name']})",
+            items.append({"type": "capability", "id": f"{svc['id']}:{cap}", "name": f"{meta.get('label', cap)} ({svc['name']})", "label": meta.get("label", cap),
                           "description": meta.get("help", ""), "text": f"{cap} {' '.join(item.get('tools') or [])}",
                           "use": {"mcp_url": svc["mcp_url"], "tools": item.get("tools") or []}, **where})
         tools = (snap.get("mcp") or {}).get("tools") or []
@@ -65,7 +68,7 @@ def search(query: str = "", types: str = "", limit: int = 50) -> dict:
     for item in entries():
         if wanted and item["type"] not in wanted:
             continue
-        score = _score(terms, item["name"], item["description"], item.get("text", ""), item["service"])
+        score = _score(terms, item)
         if score > 0:
             boost = 0.05 if item["status"] == "up" else 0
             scored.append((score + boost, item))
@@ -74,4 +77,5 @@ def search(query: str = "", types: str = "", limit: int = 50) -> dict:
     results = [{**item, "score": round(score, 3)} for score, item in scored[:limit]]
     for item in results:
         item.pop("text", None)
+        item.pop("label", None)
     return {"query": query, "total": len(scored), "results": results}

@@ -183,12 +183,17 @@ def builtin(kind: str) -> dict | None:
     return {**profile, "version": "", "source": "built-in"} if profile else None
 
 
+def _in_order(capabilities: set[str]) -> list[str]:
+    order = list(CAPABILITIES)
+    return sorted(capabilities, key=lambda cap: (order.index(cap) if cap in order else len(order), cap))
+
+
 def provided(profile: dict) -> list[str]:
-    return sorted({item["capability"] for item in profile.get("provides") or []})
+    return _in_order({item["capability"] for item in profile.get("provides") or []})
 
 
 def consumed(profile: dict) -> list[str]:
-    return sorted({item["capability"] for item in profile.get("consumes") or []})
+    return _in_order({item["capability"] for item in profile.get("consumes") or []})
 
 
 def consumer_spec(profile: dict, capability: str) -> dict | None:

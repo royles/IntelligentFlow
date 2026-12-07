@@ -195,7 +195,7 @@ async def overview() -> dict:
                       "broken": sum(1 for l in all_links if l["status"] in ("broken", "drifted"))},
             "recommendations": len(recs["recommendations"]), "ready": sum(1 for r in recs["recommendations"] if r["ready"]),
             "advice": recs["advice"], "top": recs["recommendations"][:3],
-            "reconcile": reconcile.status(), "discovery": {**discovery.cai_status(), "seeds": discovery.seed_urls()},
+            "reconcile": reconcile.status(), "discovery": {**discovery.cai_status(), "seeds": discovery.seed_urls(), "announce": bool(discovery.env("ANNOUNCE_KEY"))},
             "recent": activity.recent(8),
         }
 
