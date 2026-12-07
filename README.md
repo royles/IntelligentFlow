@@ -125,7 +125,7 @@ Rebuild the committed UI when you are done: `cd frontend && npm run build`.
 Things to know on Cloudera AI:
 
 - **Applications call each other through the workspace's application URLs.** The hub, and AgentFlow calling DocFlow's MCP endpoint, make server-to-server requests that carry no Cloudera AI browser session. Turn on **Allow unauthenticated access** in each Flow application's settings so those requests reach the app; each app still requires its own sign-in or bearer token, and the hub only ever uses tokens.
-- **AgentFlow refuses private and loopback MCP URLs** by default. Register services by their public application URLs (the scan does). If they are only reachable on a private network, set `AGENTFLOW_ALLOW_PRIVATE_URLS=on` on AgentFlow; the hub warns before applying a link that would be refused.
+- **Application URLs often resolve to private addresses** inside the workspace. That is expected: AgentFlow uses whatever MCP URL it is given. The hub only warns about private URLs for a service whose manifest sets `constraints.private_mcp_urls` to `false`.
 - **MCP host checks**: on Cloudera AI the MCP endpoint accepts the platform-assigned hostname unless `INTELLIGENTFLOW_MCP_ALLOWED_HOSTS` is set; loopback and `CDSW_MASTER_IP` stay allowed. The hub does not use `cdsw.workers`.
 - Use a single application instance per data directory.
 

@@ -59,7 +59,7 @@ AgentFlow also declares that it takes MCP servers and hosts flows:
 | `tokens` | Routes to create, list and revoke personal tokens, and the audiences a token can have. |
 | `resources` | Things a person or agent may look for, such as knowledge bases or data sources: a `list` route and the response `key` holding the items (each with `id`, `name`, optional `description`). |
 | `flows` | For services that host agent flows: create, read and delete routes, and how a flow refers to an MCP server's tools. |
-| `constraints` | Limits a hub should know before configuring the service. `private_mcp_urls: false` means MCP servers on private or loopback addresses are refused. |
+| `constraints` | Limits a hub should know before configuring the service. `private_mcp_urls: false` means the service refuses MCP servers on private or loopback addresses, so the hub warns before linking one. Leave it out when any address is accepted. |
 | `auth` | Whether sign-in is on. When it is off, the hub needs no token. |
 
 Routes are written `"METHOD /path"`; `{id}` is filled in by the caller. Unknown fields are ignored, so services can add their own.
