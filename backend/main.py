@@ -196,7 +196,7 @@ async def overview() -> dict:
             "recommendations": len(recs["recommendations"]), "ready": sum(1 for r in recs["recommendations"] if r["ready"]),
             "advice": recs["advice"], "top": recs["recommendations"][:3],
             "reconcile": reconcile.status(), "discovery": {**discovery.cai_status(), "seeds": discovery.seed_urls(), "announce": bool(discovery.env("ANNOUNCE_KEY"))},
-            "recent": activity.recent(8),
+            "recent": _with_destinations(activity.recent(8)),
         }
 
     return await _threaded(build)
@@ -427,9 +427,16 @@ async def reconcile_now() -> dict:
     return await _threaded(reconcile.run_once)
 
 
+def _with_destinations(events: list[dict]) -> list[dict]:
+    where = links.destinations(event["detail"].get("link") for event in events)
+    for event in events:
+        event.update(where.get(str(event["detail"].get("link") or ""), {}))
+    return events
+
+
 @app.get("/api/activity")
 def recent_activity(limit: int = 100, target: str = "", offset: int = 0) -> dict:
-    return {"events": activity.recent(limit, target, offset)}
+    return {"events": _with_destinations(activity.recent(limit, target, offset))}
 
 
 # --- connect and models ------------------------------------------------------------------------

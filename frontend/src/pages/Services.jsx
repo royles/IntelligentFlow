@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { api, paths, peek } from "../api"
-import { Capabilities, Field, Icon, KindMark, Status, ago } from "../components"
+import { Capabilities, Field, Icon, KindMark, OpenLink, Status, ago } from "../components"
 
 const discoveryOf = (reply) => (reply ? { ...reply.cloudera_ai, seeds: reply.seeds, announce: reply.announce } : null)
 
@@ -32,11 +32,13 @@ export default function Services({ admin, services, onChange }) {
       ) : null}
       <div className="cards">
         {services.map((svc) => (
-          <a key={svc.id} className="card service-card" href={`#/services/${svc.id}`}>
+          <article key={svc.id} className="card service-card">
             <header>
               <KindMark kind={svc.kind} />
               <span className="card-title">
-                <strong>{svc.name}</strong>
+                <a className="stretched" href={`#/services/${svc.id}`}>
+                  <strong>{svc.name}</strong>
+                </a>
                 <small>{svc.base_url}</small>
               </span>
               <Status value={svc.status} title={svc.last_error || undefined} />
@@ -63,8 +65,11 @@ export default function Services({ admin, services, onChange }) {
                 <Icon name={svc.access.admin ? "check" : "key"} size={12} /> {svc.access.admin ? "Managed" : "Read only"}
               </span>
               <span className="muted">checked {ago(svc.probed_at)}</span>
+              <OpenLink className="card-open" href={svc.open_url}>
+                Open {svc.name}
+              </OpenLink>
             </footer>
-          </a>
+          </article>
         ))}
         {services.length === 0 ? <p className="muted">No services yet. {admin ? "Add one above." : "Ask an admin to add some."}</p> : null}
       </div>

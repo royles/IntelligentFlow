@@ -38,6 +38,7 @@ const ICONS = {
   wrench: "M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4 2.6-2.6z",
   compass: "M12 21a9 9 0 100-18 9 9 0 000 18zM16 8l-2 6-6 2 2-6 6-2z",
   alert: "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z",
+  external: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5",
   key: "M15 7a4 4 0 11-3.9 5H3v3h3v3h3v-3h2.1A4 4 0 0115 7zM16 10h.01",
 }
 
@@ -46,6 +47,15 @@ export function Icon({ name, size = 16 }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={ICONS[name]} />
     </svg>
+  )
+}
+
+export function OpenLink({ href, children, className = "", title }) {
+  if (!href) return null
+  return (
+    <a className={`open-link ${className}`} href={href} target="_blank" rel="noreferrer" title={title || href} onClick={(event) => event.stopPropagation()}>
+      {children} <Icon name="external" size={12} />
+    </a>
   )
 }
 

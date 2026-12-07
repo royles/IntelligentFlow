@@ -77,6 +77,8 @@ PROFILES = {
         "tokens": _TOKENS,
         "resources": [{"kind": "knowledge_base", "label": "Knowledge bases", "list": "GET /api/knowledge-bases", "key": "knowledge_bases"}],
         "constraints": {},
+        "ui": {"home": "/", "models": "/#/models", "peers": "/#/agents", "mcp": "/#/agents", "access": "/#/access",
+               "resources": {"knowledge_base": "/#/kb/{id}"}},
     },
     "chartflow": {
         "kind": "chartflow", "name": "ChartFlow",
@@ -92,6 +94,8 @@ PROFILES = {
         "tokens": _TOKENS,
         "resources": [{"kind": "data_source", "label": "Data sources", "list": "GET /api/data-sources", "key": "data_sources"}],
         "constraints": {},
+        "ui": {"home": "/", "models": "/#/models", "peers": "/#/agents", "mcp": "/#/agents", "access": "/#/access",
+               "resources": {"data_source": "/#/ds/{id}"}},
     },
     "agentflow": {
         "kind": "agentflow", "name": "AgentFlow",
@@ -111,6 +115,8 @@ PROFILES = {
         "tokens": _TOKENS,
         "resources": [{"kind": "flow", "label": "Flows", "list": "GET /api/flows", "key": "flows"}],
         "flows": {"create": "POST /api/flows", "get": "GET /api/flows/{id}", "delete": "DELETE /api/flows/{id}", "tool_ref": "mcp:{server_id}"},
+        "ui": {"home": "/", "models": "/#/models", "peers": "/#/connect", "mcp": "/#/connect", "access": "/#/access",
+               "mcp_servers": "/#/tools", "flow": "/#/flow/{id}", "resources": {"flow": "/#/flow/{id}"}},
     },
 }
 
@@ -155,8 +161,36 @@ def from_manifest(manifest: dict) -> dict:
         "resources": [r for r in manifest.get("resources") or [] if isinstance(r, dict) and r.get("list")],
         "flows": manifest.get("flows") if isinstance(manifest.get("flows"), dict) else base.get("flows"),
         "constraints": manifest.get("constraints") if isinstance(manifest.get("constraints"), dict) else {},
+        "ui": _clean_ui(manifest.get("ui"), base.get("ui") or {}),
         "source": "manifest",
     }
+
+
+def _local_path(value) -> bool:
+    return isinstance(value, str) and value.startswith("/") and not value.startswith("//") and len(value) <= 300
+
+
+def _clean_ui(ui, base: dict) -> dict:
+    """Paths on the service's own URL; anything else (another host, a script URL) is dropped."""
+    ui = ui if isinstance(ui, dict) else {}
+    pages = lambda found: {key: value for key, value in found.items() if key != "resources" and _local_path(value)}
+    kinds = lambda found: {key: value for key, value in (found if isinstance(found, dict) else {}).items() if _local_path(value)}
+    return {**pages(base), **pages(ui), "resources": {**kinds(base.get("resources")), **kinds(ui.get("resources"))}}
+
+
+def ui_link(base_url: str, profile: dict, key: str, **values) -> str:
+    """The address of one of a service's pages, such as `models` or `flow` with `id`; "" when it has none."""
+    ui = (profile or {}).get("ui") or {}
+    path = ui.get(key) if key != "resources" else None
+    if key.startswith("resource:"):
+        path = (ui.get("resources") or {}).get(key[9:])
+    if not _local_path(path):
+        return base_url.rstrip("/") + "/" if key == "home" else ""
+    for name, value in values.items():
+        path = path.replace("{" + name + "}", quote(str(value), safe=""))
+    if "{" in path:
+        return ""
+    return base_url.rstrip("/") + path
 
 
 def infer(tools: list[dict], paths: dict[str, list[str]], name: str) -> dict:

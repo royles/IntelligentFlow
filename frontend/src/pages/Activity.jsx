@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { api, paths, peek } from "../api"
+import { OpenLink } from "../components"
 
 const PARAMS = { limit: 300 }
 
@@ -25,7 +26,12 @@ export default function Activity() {
         <ul className="events">
           {(events || []).map((event) => (
             <li key={event.id} className={event.ok ? "" : "bad"}>
-              <span>{event.summary}</span>
+              <span>
+                {event.summary}{" "}
+                <OpenLink className="tiny" href={event.open_url} title={event.open_label}>
+                  Go there now
+                </OpenLink>
+              </span>
               <small>
                 {new Date(event.at).toLocaleString()} · {event.actor} · {event.kind}
               </small>

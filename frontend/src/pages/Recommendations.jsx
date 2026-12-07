@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { api, paths, peek } from "../api"
-import { Capabilities, Icon } from "../components"
+import { Capabilities, Icon, OpenLink } from "../components"
 
 const KIND = {
   mcp_tools: { icon: "link", label: "Connect tools" },
@@ -75,7 +75,14 @@ export default function Recommendations({ admin, onChange }) {
         </div>
       </div>
       {error ? <p className="banner">{error}</p> : null}
-      {notice ? <p className="notice">{notice}</p> : null}
+      {notice ? (
+        <p className="notice">
+          {notice.text ?? notice}{" "}
+          <OpenLink className="go-there" href={notice.href}>
+            Go there now: {notice.label}
+          </OpenLink>
+        </p>
+      ) : null}
       {!data ? <p className="muted">Working out what would help…</p> : null}
 
       {data?.advice?.length ? (
@@ -134,7 +141,7 @@ function Rec({ rec, admin, busy, run }) {
         </div>
         <div className="rec-actions">
           {admin && !rec.dismissed ? (
-            <button type="button" disabled={!rec.ready || Boolean(busy)} onClick={() => run(rec.key, () => api.applyLink({ key: rec.key }), (link) => `Done: ${link.detail}`)}>
+            <button type="button" disabled={!rec.ready || Boolean(busy)} onClick={() => run(rec.key, () => api.applyLink({ key: rec.key }), (link) => ({ text: `Done: ${link.detail}`, href: link.open_url, label: link.open_label }))}>
               {busy === rec.key ? "Applying…" : "Apply"}
             </button>
           ) : null}

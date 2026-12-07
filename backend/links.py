@@ -38,12 +38,33 @@ EXPIRING_DAYS = 7
 
 def _public(row) -> dict:
     state = db.loads(row["state"], {})
+    open_url, open_label = _where(row, state)
     return {
         "id": row["id"], "kind": row["kind"], "provider_id": row["provider_id"], "consumer_id": row["consumer_id"],
         "provider": _name(row["provider_id"]), "consumer": _name(row["consumer_id"]),
         "status": row["status"], "detail": row["detail"], "state": state,
         "created_by": row["created_by"], "created_at": row["created_at"], "checked_at": row["checked_at"],
+        "open_url": open_url, "open_label": open_label,
     }
+
+
+_WHERE = {"mcp_tools": ("mcp_servers", "See the MCP server in {c}"), "models": ("models", "See the models in {c}"),
+          "peers": ("peers", "See {c}'s list of services"), "flow": ("flow", "Open the flow in {c}")}
+
+
+def _where(row, state: dict) -> tuple[str, str]:
+    """The page in the consumer where what this link set up can be seen."""
+    try:
+        consumer = services.row(row["consumer_id"])
+    except NotFound:
+        return "", ""
+    key, label = _WHERE.get(row["kind"], ("home", "Open {c}"))
+    profile = services.snapshot(consumer["id"]).get("profile") or {}
+    url = state.get("open_url") if row["kind"] == "flow" else ""
+    url = url or catalog.ui_link(consumer["base_url"], profile, key, id=state.get("flow_id", ""))
+    if not url:
+        url, label = catalog.ui_link(consumer["base_url"], profile, "home"), "Open {c}"
+    return url, label.format(c=consumer["name"])
 
 
 def _name(ref: str) -> str:
@@ -70,6 +91,17 @@ def _row(link_id: str):
     if row is None:
         raise NotFound("No such link.")
     return row
+
+
+def destinations(ids) -> dict:
+    """Where to see each link's result, for annotating activity."""
+    wanted = {str(i) for i in ids if i}
+    out = {}
+    for row in _table.all():
+        if str(row["id"]) in wanted:
+            pub = _public(row)
+            out[str(row["id"])] = {"open_url": pub["open_url"], "open_label": pub["open_label"]}
+    return out
 
 
 def get(link_id: str) -> dict:
@@ -246,6 +278,21 @@ def _test_timeout() -> float:
     return max(request_timeout() * 3, 60)
 
 
+def _seen_from_hub(ctx: dict) -> str:
+    """Whether the hub reaches the provider at the same address, which tells where the connection fails."""
+    c, p = ctx["consumer"]["name"], ctx["provider"]["name"]
+    started = time.monotonic()
+    code = services.client_for(ctx["provider"]).status("/api/health")
+    if code == 200:
+        note = (f"The hub reaches {p} at {ctx['provider']['base_url']} in {int((time.monotonic() - started) * 1000)} ms, so the address works; "
+                f"the connection from {c} is what fails (check {c}'s proxy settings and network access).")
+    else:
+        note = f"The hub cannot reach {p} at {ctx['provider']['base_url']} either ({code or 'no answer'})."
+    if (_profile(ctx["consumer"]).get("source") or "") != "manifest":
+        note += f" {c} is an older version (it publishes no /.well-known/flow-service.json); update it to see exactly where its connection stops."
+    return note
+
+
 def _test(ctx: dict, server_id: str) -> dict:
     method, path = catalog.route(ctx["spec"]["test"], id=server_id)
     c, p = ctx["consumer"]["name"], ctx["provider"]["name"]
@@ -254,9 +301,12 @@ def _test(ctx: dict, server_id: str) -> dict:
     except ServiceError as exc:
         if exc.timed_out:
             raise ServiceError(f"{c} did not finish testing {p}'s MCP endpoint ({ctx['url']}) within {int(_test_timeout())}s. "
-                               f"{c} is probably unable to reach that address from where it runs.", timed_out=True) from None
+                               + _seen_from_hub(ctx), timed_out=True) from None
         raise
-    return {"ok": bool(result.get("ok")), "detail": str(result.get("detail") or ""), "tools": [t.get("name") for t in result.get("tools") or []],
+    detail = str(result.get("detail") or "")
+    if not result.get("ok") and _unreachable(detail):
+        detail = f"{detail} {_seen_from_hub(ctx)}"
+    return {"ok": bool(result.get("ok")), "detail": detail, "tools": [t.get("name") for t in result.get("tools") or []],
             "latency_ms": result.get("latency_ms")}
 
 
@@ -426,7 +476,8 @@ def apply_models(consumer_id: str) -> dict:
     state = {"previous": previous, "model": ctx["cfg"]["llm"]["model"], "provider": ctx["cfg"]["llm"]["provider"], "test": result}
     link = _save("models", HUB, consumer["id"], "active" if ok else "broken",
                  "Model test passed." if ok else f"Model test failed: {(result or {}).get('detail', '')}", state)
-    activity.record("link.applied", f"{consumer['name']} now uses the shared model {state['provider']} {state['model']}.", consumer["id"], ok)
+    activity.record("link.applied", f"{consumer['name']} now uses the shared model {state['provider']} {state['model']}.", consumer["id"], ok,
+                    detail={"link": link["id"]})
     return link
 
 
@@ -518,7 +569,8 @@ def apply_flow(blueprint_id: str, consumer_id: str) -> dict:
              "providers": {cap: row["id"] for cap, row in ctx["providers"].items()},
              "open_url": f"{ctx['consumer']['base_url']}/#/flow/{flow['id']}"}
     link = _save("flow", f"bp:{blueprint_id}", ctx["consumer"]["id"], "active", f"Flow {flow.get('name')} is ready.", state)
-    activity.record("link.applied", f"Created the flow {flow.get('name')} in {ctx['consumer']['name']}.", ctx["consumer"]["id"], detail={"flow_id": flow["id"]})
+    activity.record("link.applied", f"Created the flow {flow.get('name')} in {ctx['consumer']['name']}.", ctx["consumer"]["id"],
+                    detail={"link": link["id"], "flow_id": flow["id"]})
     return link
 
 
@@ -604,7 +656,8 @@ def apply_peers(consumer_id: str) -> dict:
         raise BadRequest(str(exc)) from None
     state = {"peers": [item["name"] for item in entries], "count": len(entries)}
     link = _save("peers", HUB, ctx["consumer"]["id"], "active", f"Knows {len(entries)} other service(s).", state)
-    activity.record("link.applied", f"{ctx['consumer']['name']} now knows {len(entries)} other service(s).", ctx["consumer"]["id"])
+    activity.record("link.applied", f"{ctx['consumer']['name']} now knows {len(entries)} other service(s).", ctx["consumer"]["id"],
+                    detail={"link": link["id"]})
     return link
 
 
@@ -650,7 +703,7 @@ def refresh_peers() -> None:
 def _transition(row, status: str, detail: str, state: dict) -> dict:
     if status != row["status"]:
         activity.record("link.status", f"{_name(row['consumer_id'])} / {_name(row['provider_id'])} ({row['kind']}): {status}. {detail}",
-                        row["consumer_id"], status in ("active", "expiring"))
+                        row["consumer_id"], status in ("active", "expiring"), detail={"link": row["id"]})
     return _set_status(row, status, detail, state)
 
 

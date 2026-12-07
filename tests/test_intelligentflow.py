@@ -76,6 +76,19 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(BadRequest):
             services.normalise_url("https://example.com/?x=1")
 
+    def test_ui_links_stay_on_the_services_own_url(self):
+        profile = catalog.from_manifest({"spec": "flow-service/1", "kind": "docflow",
+                                         "ui": {"models": "https://elsewhere.example/x", "access": "//evil.example", "peers": "/#/agents",
+                                                "resources": {"knowledge_base": "javascript:alert(1)"}}})
+        base = "https://docflow.example.com"
+        self.assertEqual(catalog.ui_link(base, profile, "peers"), f"{base}/#/agents")
+        self.assertEqual(catalog.ui_link(base, profile, "models"), f"{base}/#/models")
+        self.assertEqual(catalog.ui_link(base, profile, "access"), f"{base}/#/access")
+        self.assertEqual(catalog.ui_link(base, profile, "resource:knowledge_base", id="kb 1"), f"{base}/#/kb/kb%201")
+        self.assertEqual(catalog.ui_link(base, {}, "home"), f"{base}/")
+        self.assertEqual(catalog.ui_link(base, {}, "models"), "")
+        self.assertEqual(catalog.ui_link(base, profile, "resource:knowledge_base"), "")
+
     def test_search_prefers_an_items_own_name(self):
         item = lambda name, service: {"name": name, "description": "", "service": service}
         own = search._score(["chart"], item("render_chart", "ChartFlow"))
@@ -143,6 +156,10 @@ class HubTests(unittest.TestCase):
         self.assertEqual(found["chartflow"]["tool_count"], 9)
         detail = self.admin.get(f"/api/services/{self.ids['docflow']}").json()
         self.assertNotIn(self.doc.admin_token, str(detail))
+        self.assertEqual(found["docflow"]["open_url"], f"{self.doc.url}/")
+        self.assertEqual(found["agentflow"]["ui"]["mcp_servers"], f"{self.agent.url}/#/tools")
+        (kb,) = detail["snapshot"]["resources"]["knowledge_bases"]
+        self.assertEqual(kb["open_url"], f"{self.doc.url}/#/kb/{kb['id']}")
 
     def test_inspect_without_a_token_reads_only_public_details(self):
         snap = self.admin.post("/api/services/inspect", json={"base_url": self.chart.url}).json()
@@ -188,6 +205,10 @@ class HubTests(unittest.TestCase):
         self.assertEqual(token["audience"], ["mcp"])
         self.assertNotIn(token["token"], str(link))
         self.assertNotIn(self.mcp_key("docflow"), self.recs())
+        self.assertEqual(link["open_url"], f"{self.agent.url}/#/tools")
+        self.assertIn("AgentFlow", link["open_label"])
+        applied = [e for e in self.admin.get("/api/activity").json()["events"] if e["kind"] == "link.applied" and e["detail"].get("link") == link["id"]]
+        self.assertEqual(applied[0]["open_url"], link["open_url"])
 
         again = self.admin.post("/api/links", json={"key": self.mcp_key("docflow")})
         self.assertEqual(again.status_code, 400)
@@ -238,6 +259,7 @@ class HubTests(unittest.TestCase):
         self.assertEqual(broken["status"], "broken")
         self.assertFalse(broken["state"]["repairable"])
         self.assertIn("did not answer", broken["detail"])
+        self.assertIn(f"The hub reaches DocFlow at {self.doc.url}", broken["detail"])
         self.assertEqual([token["id"] for token in live(self.doc)], tokens)
         self.assertEqual(self.repairs_logged(), repairs)
         flow = self.admin.get(f"/api/links/{flow_link['id']}").json()
@@ -273,6 +295,7 @@ class HubTests(unittest.TestCase):
             checked = self.admin.post(f"/api/links/{link['id']}/check").json()
         self.assertEqual(checked["status"], "broken")
         self.assertIn("did not finish testing DocFlow's MCP endpoint", checked["detail"])
+        self.assertIn("the connection from AgentFlow is what fails", checked["detail"])
         self.assertFalse(checked["state"]["repairable"])
 
     def test_a_blueprint_flow_links_its_tools_first(self):
@@ -321,6 +344,7 @@ class HubTests(unittest.TestCase):
         reply = self.viewer.get("/api/search", params={"q": "hr policies"}).json()
         self.assertEqual(reply["results"][0]["name"], "HR policies")
         self.assertEqual(reply["results"][0]["use"]["mcp_url"], f"{self.doc.url}/mcp")
+        self.assertTrue(reply["results"][0]["open_url"].startswith(f"{self.doc.url}/#/kb/"))
         tools = self.viewer.get("/api/search", params={"q": "chart", "types": "tool"}).json()["results"]
         self.assertTrue(tools and all(item["type"] == "tool" for item in tools))
         self.assertIn("render_chart", [item["name"] for item in tools])
