@@ -23,13 +23,18 @@ def env_flag(name: str, default: bool = False) -> bool:
     return value not in ("off", "0", "false", "no", "")
 
 
+_made: set[Path] = set()
+
+
 def data_dir() -> Path:
     """Directory for the SQLite databases and saved settings."""
     raw = env("DATA_DIR", "data") or "data"
     path = Path(raw)
     if not path.is_absolute():
         path = ROOT / path
-    path.mkdir(parents=True, exist_ok=True)
+    if path not in _made:
+        path.mkdir(parents=True, exist_ok=True)
+        _made.add(path)
     return path
 
 

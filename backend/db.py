@@ -17,6 +17,7 @@ from backend.settings import data_dir
 
 _lock = threading.Lock()
 _ready: set[str] = set()
+_generation = 0
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS services (
@@ -67,6 +68,43 @@ CREATE INDEX IF NOT EXISTS events_at ON events(at);
 """
 
 
+def _changed() -> None:
+    global _generation
+    with _lock:
+        _generation += 1
+
+
+def generation() -> int:
+    """Goes up after every committed write, so readers can keep tables in memory until it moves."""
+    return _generation
+
+
+class TableCache:
+    """All rows of one table, read once and kept until the next write anywhere in the database.
+
+    The registry and its links are small and read many times per request (the planner
+    reads each service several times), while the data directory may be on slow network
+    storage, so one query per change is far cheaper than one per read.
+    """
+
+    def __init__(self, query: str):
+        self.query = query
+        self.rows: tuple = ()
+        self.seen: tuple = ()
+        self.lock = threading.Lock()
+
+    def all(self) -> tuple:
+        current = (generation(), str(data_dir()))
+        with self.lock:
+            if self.seen == current:
+                return self.rows
+        with connection() as conn:
+            rows = tuple(conn.execute(self.query).fetchall())
+        with self.lock:
+            self.rows, self.seen = rows, current
+        return rows
+
+
 @contextmanager
 def connection() -> Iterator[sqlite3.Connection]:
     database = data_dir() / "intelligentflow.db"
@@ -86,6 +124,8 @@ def connection() -> Iterator[sqlite3.Connection]:
     try:
         yield conn
         conn.commit()
+        if conn.total_changes:
+            _changed()
     except Exception:
         conn.rollback()
         raise

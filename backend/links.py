@@ -58,15 +58,15 @@ def _name(ref: str) -> str:
         return ref
 
 
+_table = db.TableCache("SELECT * FROM links ORDER BY created_at DESC")
+
+
 def list_links(include_removed: bool = False) -> list[dict]:
-    with db.connection() as conn:
-        rows = conn.execute("SELECT * FROM links ORDER BY created_at DESC").fetchall()
-    return [_public(row) for row in rows if include_removed or row["status"] != "removed"]
+    return [_public(row) for row in _table.all() if include_removed or row["status"] != "removed"]
 
 
 def _row(link_id: str):
-    with db.connection() as conn:
-        row = conn.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()
+    row = next((item for item in _table.all() if item["id"] == link_id), None)
     if row is None:
         raise NotFound("No such link.")
     return row
@@ -77,9 +77,8 @@ def get(link_id: str) -> dict:
 
 
 def find(kind: str, provider_id: str, consumer_id: str):
-    with db.connection() as conn:
-        return conn.execute("SELECT * FROM links WHERE kind = ? AND provider_id = ? AND consumer_id = ?",
-                            (kind, provider_id, consumer_id)).fetchone()
+    return next((item for item in _table.all()
+                 if item["kind"] == kind and item["provider_id"] == provider_id and item["consumer_id"] == consumer_id), None)
 
 
 def _save(kind: str, provider_id: str, consumer_id: str, status: str, detail: str, state: dict) -> dict:
