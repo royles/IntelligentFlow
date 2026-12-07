@@ -11,7 +11,7 @@ async function request(path, options = {}) {
   if (options.method && options.method !== "GET") inflight.clear()
   if (response.status === 401 && !path.startsWith("/api/auth/")) {
     forget()
-    window.dispatchEvent(new Event("intelligentflow:signed-out"))
+    window.dispatchEvent(new Event("weaveflow:signed-out"))
   }
   if (response.status === 204) return null
   const text = await response.text()

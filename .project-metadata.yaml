@@ -1,4 +1,4 @@
-name: IntelligentFlow
+name: WeaveFlow
 description: >
   Cloudera AI application that brings DocFlow, ChartFlow, AgentFlow and any other Flow
   service together. It finds the services in the workspace, shows what each one offers
@@ -12,61 +12,61 @@ prototype_version: "0.1"
 date: "2026-12-07"
 
 environment_variables:
-  INTELLIGENTFLOW_DATA_DIR:
+  WEAVEFLOW_DATA_DIR:
     default: "data"
     description: Directory for the SQLite database and saved model settings.
     required: false
-  INTELLIGENTFLOW_ADMIN_PASSWORD:
+  WEAVEFLOW_ADMIN_PASSWORD:
     default: ""
     description: >
       Password for the first admin user, created on the first start. Leave empty to
       have one generated and printed to the application log once. Change it after signing in.
     required: false
-  INTELLIGENTFLOW_AUTH:
+  WEAVEFLOW_AUTH:
     default: "on"
     description: Sign-in for the web app, REST API and MCP. Set off only for local development.
     required: false
-  INTELLIGENTFLOW_SERVICES:
+  WEAVEFLOW_SERVICES:
     default: ""
     description: >
       Comma-separated base URLs of Flow services to register at startup, such as
       https://docflow.ml-xxxx.cloudera.site. Tokens are added afterwards on each service's page.
     required: false
-  INTELLIGENTFLOW_CAI_API_KEY:
+  WEAVEFLOW_CAI_API_KEY:
     default: ""
     description: >
       Optional Cloudera AI API v2 key. With it the hub lists the applications in this
       workspace and registers every one that answers like a Flow service.
     required: false
-  INTELLIGENTFLOW_ANNOUNCE_KEY:
+  WEAVEFLOW_ANNOUNCE_KEY:
     default: ""
     description: >
       Optional shared secret. Services started with <APP>_HUB_URL and <APP>_HUB_KEY set to
       this value register themselves with the hub. Empty turns announcements off.
     required: false
-  INTELLIGENTFLOW_RECONCILE_SECONDS:
+  WEAVEFLOW_RECONCILE_SECONDS:
     default: "300"
     description: Seconds between health and drift checks of every service and link. 0 turns them off.
     required: false
-  INTELLIGENTFLOW_AUTO_CONNECT:
+  WEAVEFLOW_AUTO_CONNECT:
     default: "off"
     description: Apply ready MCP tool links on each check without waiting for an admin.
     required: false
-  INTELLIGENTFLOW_AUTO_PEERS:
+  WEAVEFLOW_AUTO_PEERS:
     default: "on"
     description: >
       Tell every service that keeps a list of peers about the other registered services
       (names, URLs, MCP URLs and capabilities; never tokens), on each check.
     required: false
-  INTELLIGENTFLOW_PUBLIC_URL:
+  WEAVEFLOW_PUBLIC_URL:
     default: ""
     description: This application's URL, for OAuth metadata and the peer lists given to services. Blank uses the Host header.
     required: false
-  INTELLIGENTFLOW_AUTO_REPAIR:
+  WEAVEFLOW_AUTO_REPAIR:
     default: "on"
     description: Repair links that broke or whose token is about to expire, on each check.
     required: false
-  INTELLIGENTFLOW_MCP_ALLOWED_HOSTS:
+  WEAVEFLOW_MCP_ALLOWED_HOSTS:
     default: ""
     description: >
       Comma-separated Host headers allowed to call the MCP endpoint.
@@ -104,12 +104,12 @@ tasks:
     entity_label: install_dependencies
 
   - type: start_application
-    name: IntelligentFlow
+    name: WeaveFlow
     description: >
       Catalog, connection manager, REST API and MCP server for Flow services. Binds to
       127.0.0.1 and CDSW_APP_PORT. Agents find services through the MCP endpoint at /mcp.
-    entity_label: intelligentflow
-    subdomain: intelligentflow
+    entity_label: weaveflow
+    subdomain: weaveflow
     script: start.py
     kernel: python3
     cpu: 2

@@ -16,9 +16,9 @@ from backend.errors import BadRequest, Forbidden, NotFound
 from backend.settings import mcp_allowed_hosts
 
 mcp = MCPServer(
-    "IntelligentFlow",
+    "WeaveFlow",
     instructions=(
-        "IntelligentFlow knows every Flow service in this workspace (DocFlow knowledge bases, ChartFlow charts, AgentFlow agent "
+        "WeaveFlow knows every Flow service in this workspace (DocFlow knowledge bases, ChartFlow charts, AgentFlow agent "
         "flows and others), what each can do, and how they are connected. Use search_catalog to find which service, tool or "
         "resource can help with a task, then call that service's MCP endpoint (mcp_url) directly. list_recommendations shows "
         "connections that would help; an admin can apply one with apply_recommendation."
@@ -27,7 +27,7 @@ mcp = MCPServer(
 
 
 def transport_security() -> TransportSecuritySettings:
-    """Allow loopback, plus any hosts named in INTELLIGENTFLOW_MCP_ALLOWED_HOSTS.
+    """Allow loopback, plus any hosts named in WEAVEFLOW_MCP_ALLOWED_HOSTS.
 
     On Cloudera AI the public application hostname is assigned at deploy time
     and the process only binds to loopback, so host checking is turned off there

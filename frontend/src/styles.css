@@ -807,7 +807,7 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); }
 .import-server select { max-width: 16rem; }
 .import-history { align-self: end; padding-bottom: 0.6rem; }
 
-/* ---------------------------------------------------------------- IntelligentFlow */
+/* ---------------------------------------------------------------- WeaveFlow */
 .row-between { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
 .row-between h2 { margin: 0; }
 .ok, .ok-text { color: var(--ok); }
@@ -853,7 +853,7 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); }
 .kind-mark.docflow { background: #059669; }
 .kind-mark.chartflow { background: #2563eb; }
 .kind-mark.agentflow { background: #7c3aed; }
-.kind-mark.intelligentflow { background: var(--accent); }
+.kind-mark.weaveflow { background: var(--accent); }
 .kind-mark.flow { width: 24px; height: 24px; font-size: 11px; background: #db2777; }
 .flow-list a .kind-mark { border-radius: 5px; }
 .title-with-mark { display: flex; gap: 0.8rem; align-items: center; }

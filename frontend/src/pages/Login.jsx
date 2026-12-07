@@ -26,7 +26,7 @@ export default function Login({ onSignedIn }) {
       <form className="panel" onSubmit={submit}>
         <p className="brand">
           <img className="logo" src="favicon.svg" alt="" />
-          IntelligentFlow
+          WeaveFlow
         </p>
         <h1>Sign in</h1>
         <Field label="User name">

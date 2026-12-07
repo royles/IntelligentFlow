@@ -1,7 +1,7 @@
 """SQLite storage for services, links, dismissed recommendations and the activity log.
 
-One file, `intelligentflow.db` in the data directory. Each call opens a short-lived
-connection; WAL mode lets the reconciler write while the API reads.
+One file, `weaveflow.db` in the data directory (an existing `intelligentflow.db` is still used).
+Each call opens a short-lived connection; WAL mode lets the reconciler write while the API reads.
 """
 
 import json
@@ -107,7 +107,10 @@ class TableCache:
 
 @contextmanager
 def connection() -> Iterator[sqlite3.Connection]:
-    database = data_dir() / "intelligentflow.db"
+    database = data_dir() / "weaveflow.db"
+    legacy = data_dir() / "intelligentflow.db"
+    if legacy.exists() and not database.exists():
+        database = legacy
     key = str(database)
     missing = not database.exists()
     conn = sqlite3.connect(database, timeout=30)

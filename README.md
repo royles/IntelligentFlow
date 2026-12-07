@@ -1,8 +1,8 @@
-# IntelligentFlow
+# WeaveFlow
 
-One place to find, connect and manage your Flow services: [DocFlow](https://github.com/royles/DocFlow) (grounded knowledge bases), [ChartFlow](https://github.com/royles/ChartFlow) (charts from database connections), [AgentFlow](https://github.com/royles/AgentFlow) (agentic workflows) and any other app that publishes a Flow manifest.
+One place to find, connect and manage your Flow services: [DocFlow](https://github.com/royles/docflow) (grounded knowledge bases), [ChartFlow](https://github.com/royles/chartflow) (charts from database connections), [AgentFlow](https://github.com/royles/agentflow) (agentic workflows) and any other app that publishes a Flow manifest.
 
-Each Flow app is useful alone, but together they are hard to discover and tedious to wire up. AgentFlow should use DocFlow and ChartFlow as MCP servers, but someone has to know that, mint tokens, register the servers, test them and notice when a token expires. IntelligentFlow does that:
+Each Flow app is useful alone, but together they are hard to discover and tedious to wire up. AgentFlow should use DocFlow and ChartFlow as MCP servers, but someone has to know that, mint tokens, register the servers, test them and notice when a token expires. WeaveFlow does that:
 
 - **Discovers** services: by URL, from a startup list, by scanning the Cloudera AI workspace, or when a service announces itself.
 - **Understands** each one from its manifest (`/.well-known/flow-service.json`): what it offers (capabilities and the MCP tools behind them), what it needs (MCP tools, a model) and how to configure it. Apps without a manifest are recognised from built-in profiles or inferred from their tools.
@@ -12,7 +12,7 @@ Each Flow app is useful alone, but together they are hard to discover and tediou
 - **Keeps links healthy**: a background check notices revoked tokens, deleted servers or flows and changed models, rotates tokens before they expire and repairs what broke. Every change can be undone.
 - **Makes everything findable**: one search across every service's capabilities, tools, knowledge bases, data sources and flows; a map of how they connect; a public directory and an MCP endpoint so agents can find the right tool themselves.
 
-IntelligentFlow is a registry and management tool (a control plane). DocFlow, ChartFlow and AgentFlow stay separate, self-contained applications: each runs, signs in and stores data on its own and works without the hub. The hub keeps the registry of services, makes each one aware of the others, and sets up and checks the connections between them through their public APIs. Services call each other directly; the hub never sits in the data path.
+WeaveFlow is a registry and management tool (a control plane). DocFlow, ChartFlow and AgentFlow stay separate, self-contained applications: each runs, signs in and stores data on its own and works without the hub. The hub keeps the registry of services, makes each one aware of the others, and sets up and checks the connections between them through their public APIs. Services call each other directly; the hub never sits in the data path.
 
 Like its siblings, it is one Python process that serves the React UI, the REST API (`/api`, docs at `/docs`) and a Streamable HTTP MCP endpoint (`/mcp`) on `127.0.0.1:$CDSW_APP_PORT`.
 
@@ -24,7 +24,7 @@ Like its siblings, it is one Python process that serves the React UI, the REST A
   - `mcp_tools`: a consumer (AgentFlow) uses a provider's MCP tools (DocFlow, ChartFlow).
   - `models`: a service with no LLM gets the hub's shared model.
   - `flow`: a blueprint agent flow created in AgentFlow, using tools from its `mcp_tools` links.
-  - `peers`: a service is told about the other registered services. Applied automatically (`INTELLIGENTFLOW_AUTO_PEERS`, on by default) because it shares no secrets and changes nothing a user does.
+  - `peers`: a service is told about the other registered services. Applied automatically (`WEAVEFLOW_AUTO_PEERS`, on by default) because it shares no secrets and changes nothing a user does.
 - **Recommendation**: a link that would help, worked out from what services offer and need. Applying one runs its steps in order; if one fails, the steps already done are undone.
 - **Blueprint**: a ready-made flow, such as *Insight analyst* (grounded answers plus charts) or *Document assistant*.
 
@@ -36,7 +36,7 @@ Every service, resource, link and activity entry has an **Open** / **Go there no
 
 For "AgentFlow uses DocFlow's tools":
 
-1. Mint a token on DocFlow (`POST /api/auth/tokens`, audience `mcp`, named `IntelligentFlow: AgentFlow uses DocFlow`, 90 days).
+1. Mint a token on DocFlow (`POST /api/auth/tokens`, audience `mcp`, named `WeaveFlow: AgentFlow uses DocFlow`, 90 days).
 2. Register DocFlow's `/mcp` on AgentFlow (`POST /api/mcp-servers`) with that token as its `Authorization` header, or update the entry that already has this URL.
 3. Ask AgentFlow to test it (`POST /api/mcp-servers/{id}/test`), which proves the real network path from AgentFlow to DocFlow.
 
@@ -75,18 +75,20 @@ The settings that matter most:
 
 | Variable | Purpose |
 | --- | --- |
-| `INTELLIGENTFLOW_ADMIN_PASSWORD` | Password for the first admin. Blank prints a generated one to the log once. |
-| `INTELLIGENTFLOW_SERVICES` | Base URLs to register at startup, comma separated. |
-| `INTELLIGENTFLOW_CAI_API_KEY` | Cloudera AI API v2 key, so the hub can list the workspace's applications and find Flow services itself. |
-| `INTELLIGENTFLOW_ANNOUNCE_KEY` | Shared secret that lets services register themselves. Blank turns it off. |
-| `INTELLIGENTFLOW_PUBLIC_URL` | The hub's own URL, used for OAuth metadata and given to services with their peer list. |
-| `INTELLIGENTFLOW_RECONCILE_SECONDS` | Seconds between health and drift checks (default 300, 0 off). |
-| `INTELLIGENTFLOW_AUTO_CONNECT` | `on` applies ready MCP tool links without waiting for an admin. Default `off`. |
-| `INTELLIGENTFLOW_AUTO_PEERS` | Share the registry with every service that keeps a list of peers, on each check. Default `on`. |
-| `INTELLIGENTFLOW_AUTO_REPAIR` | Rotate expiring tokens, and repair MCP tool links broken in a way a new token or server entry fixes (revoked token, deleted entry, refused credentials). Links broken because one service cannot reach the other are only re-checked. A failed repair is not retried for 30 minutes. Default `on`. |
-| `INTELLIGENTFLOW_DATA_DIR` | Where the SQLite database and model settings are kept. Default `data/`. |
+| `WEAVEFLOW_ADMIN_PASSWORD` | Password for the first admin. Blank prints a generated one to the log once. |
+| `WEAVEFLOW_SERVICES` | Base URLs to register at startup, comma separated. |
+| `WEAVEFLOW_CAI_API_KEY` | Cloudera AI API v2 key, so the hub can list the workspace's applications and find Flow services itself. |
+| `WEAVEFLOW_ANNOUNCE_KEY` | Shared secret that lets services register themselves. Blank turns it off. |
+| `WEAVEFLOW_PUBLIC_URL` | The hub's own URL, used for OAuth metadata and given to services with their peer list. |
+| `WEAVEFLOW_RECONCILE_SECONDS` | Seconds between health and drift checks (default 300, 0 off). |
+| `WEAVEFLOW_AUTO_CONNECT` | `on` applies ready MCP tool links without waiting for an admin. Default `off`. |
+| `WEAVEFLOW_AUTO_PEERS` | Share the registry with every service that keeps a list of peers, on each check. Default `on`. |
+| `WEAVEFLOW_AUTO_REPAIR` | Rotate expiring tokens, and repair MCP tool links broken in a way a new token or server entry fixes (revoked token, deleted entry, refused credentials). Links broken because one service cannot reach the other are only re-checked. A failed repair is not retried for 30 minutes. Default `on`. |
+| `WEAVEFLOW_DATA_DIR` | Where the SQLite database and model settings are kept. Default `data/`. |
 
 Do not commit `.env`; it is in `.gitignore`.
+
+This app was called IntelligentFlow. Existing `INTELLIGENTFLOW_*` variables and an `intelligentflow.db` in the data directory are still read; `WEAVEFLOW_*` wins when both are set.
 
 ## Run
 
@@ -109,19 +111,19 @@ Then sign in as `admin` and:
 ```bash
 cd frontend
 npm install
-CDSW_APP_PORT=5173 INTELLIGENTFLOW_API_URL=http://127.0.0.1:8090 npm run dev
+CDSW_APP_PORT=5173 WEAVEFLOW_API_URL=http://127.0.0.1:8090 npm run dev
 ```
 
 Rebuild the committed UI when you are done: `cd frontend && npm run build`.
 
-## Cloudera AI
+## Run on Cloudera AI
 
-1. Create a project from this repository. `.project-metadata.yaml` declares the environment variables, the **Install Dependencies** job and the application (`start.py`, subdomain `intelligentflow`, 2 CPU, 4 GB).
-2. Set at least `INTELLIGENTFLOW_ADMIN_PASSWORD`. Leave `CDSW_APP_PORT` to the platform.
+1. Create a project from this repository. `.project-metadata.yaml` declares the environment variables, the **Install Dependencies** job and the application (`start.py`, subdomain `weaveflow`, 2 CPU, 4 GB).
+2. Set at least `WEAVEFLOW_ADMIN_PASSWORD`. Leave `CDSW_APP_PORT` to the platform.
 3. Let the hub find your Flow apps, in any of these ways:
-   - set `INTELLIGENTFLOW_CAI_API_KEY` to an API v2 key and press **Scan this project** (or **Scan all projects**). Application URLs are built as `https://<subdomain>.<CDSW_DOMAIN>`;
-   - list their URLs in `INTELLIGENTFLOW_SERVICES`;
-   - set `INTELLIGENTFLOW_ANNOUNCE_KEY`, and on each Flow app set `<APP>_HUB_URL` (the hub's URL), `<APP>_HUB_KEY` (the same key) and `<APP>_PUBLIC_URL` (its own URL). For example `DOCFLOW_HUB_URL`, `DOCFLOW_HUB_KEY`, `DOCFLOW_PUBLIC_URL`. Each app then registers itself when it starts.
+   - set `WEAVEFLOW_CAI_API_KEY` to an API v2 key and press **Scan this project** (or **Scan all projects**). Application URLs are built as `https://<subdomain>.<CDSW_DOMAIN>`;
+   - list their URLs in `WEAVEFLOW_SERVICES`;
+   - set `WEAVEFLOW_ANNOUNCE_KEY`, and on each Flow app set `<APP>_HUB_URL` (the hub's URL), `<APP>_HUB_KEY` (the same key) and `<APP>_PUBLIC_URL` (its own URL). For example `DOCFLOW_HUB_URL`, `DOCFLOW_HUB_KEY`, `DOCFLOW_PUBLIC_URL`. Each app then registers itself when it starts.
 4. Add an admin API token for each service on its page in the hub.
 
 Things to know on Cloudera AI:
@@ -129,7 +131,7 @@ Things to know on Cloudera AI:
 - **Applications call each other through the workspace's application URLs.** The hub, and AgentFlow calling DocFlow's MCP endpoint, make server-to-server requests that carry no Cloudera AI browser session. Turn on **Allow unauthenticated access** in each Flow application's settings so those requests reach the app; each app still requires its own sign-in or bearer token, and the hub only ever uses tokens.
 - **AgentFlow must reach the other applications itself.** Checking an MCP tool link asks AgentFlow to connect to DocFlow's or ChartFlow's `/mcp` URL from where AgentFlow runs. A link that says *AgentFlow did not finish testing … within 60s* or *MCP server … did not answer* means that connection is not getting through: check that every application has **Allow unauthenticated access** on, that it is running the current version (its `/.well-known/flow-service.json` should answer), and that applications in this workspace can reach each other's URLs. The link's message says whether the hub itself reaches the provider at that address (if it does, the problem is on AgentFlow's side, often an `HTTPS_PROXY` without a matching `NO_PROXY`), and a current AgentFlow adds what it sees: the proxy it would use, what the host resolves to and whether a TCP connection opens. These links are re-checked on every pass and recover on their own; repairing them would not help.
 - **Application URLs often resolve to private addresses** inside the workspace. That is expected: AgentFlow uses whatever MCP URL it is given. The hub only warns about private URLs for a service whose manifest sets `constraints.private_mcp_urls` to `false`.
-- **MCP host checks**: on Cloudera AI the MCP endpoint accepts the platform-assigned hostname unless `INTELLIGENTFLOW_MCP_ALLOWED_HOSTS` is set; loopback and `CDSW_MASTER_IP` stay allowed. The hub does not use `cdsw.workers`.
+- **MCP host checks**: on Cloudera AI the MCP endpoint accepts the platform-assigned hostname unless `WEAVEFLOW_MCP_ALLOWED_HOSTS` is set; loopback and `CDSW_MASTER_IP` stay allowed. The hub does not use `cdsw.workers`.
 - Use a single application instance per data directory.
 
 ## Using it from agents and other apps
@@ -153,7 +155,26 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{
 - Sign-in with sessions and CSRF protection for the UI; bearer tokens scoped to the API or MCP; OAuth for MCP clients; optional trusted proxy header for SSO. Roles: `admin`, `ux`, `api`, `mcp`. Only admins can add services, apply or undo links, run checks or change models; everyone signed in can browse and search.
 - Service tokens are stored server side and never returned by the API, the directory or the activity log. Each link gets its own token on the provider, with only the `mcp` audience, named after the link so it is easy to find and revoke there.
 - Announcements need the shared key (compared in constant time) and only register a URL that answers like a Flow service; they never carry tokens.
-- The public directory lists names, URLs and capabilities only. Set `INTELLIGENTFLOW_PUBLIC_DIRECTORY=off` to require sign-in.
+- The public directory lists names, URLs and capabilities only. Set `WEAVEFLOW_PUBLIC_DIRECTORY=off` to require sign-in.
+
+## Built with
+
+WeaveFlow is built on these open-source projects. Each keeps its own licence.
+
+| Project | Used for | Licence |
+| --- | --- | --- |
+| [FastAPI](https://github.com/fastapi/fastapi) | REST API and serving the UI | MIT |
+| [Uvicorn](https://github.com/encode/uvicorn) | ASGI server | BSD-3-Clause |
+| [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | The `/mcp` endpoint (Streamable HTTP) | MIT |
+| [boto3](https://github.com/boto/boto3) | AWS Bedrock models | Apache-2.0 |
+| [OpenAI Python SDK](https://github.com/openai/openai-python) | OpenAI client API servers | Apache-2.0 |
+| [HTTPX](https://github.com/encode/httpx) | Calls to Flow services and their APIs | BSD-3-Clause |
+| [python-multipart](https://github.com/Kludex/python-multipart) | Form parsing for sign-in and MCP OAuth | Apache-2.0 |
+| [@xyflow/react](https://github.com/xyflow/xyflow) | The service map | MIT |
+| [React](https://github.com/facebook/react) | User interface | MIT |
+| [Vite](https://github.com/vitejs/vite) | UI build | MIT |
+
+The registry, recommendations, link management and health checks are WeaveFlow's own code. It is designed to run as a [Cloudera AI](https://docs.cloudera.com/machine-learning/cloud/index.html) application.
 
 ## Tests
 

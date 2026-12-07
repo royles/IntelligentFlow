@@ -120,7 +120,7 @@ export function DiscoverPanel({ discovery, onDone }) {
   const seeds = () =>
     run("seeds", async () => {
       const result = await api.discover({ source: "environment" })
-      setNotice(`${result.added.length} added from INTELLIGENTFLOW_SERVICES.`)
+      setNotice(`${result.added.length} added from WEAVEFLOW_SERVICES.`)
       onDone?.()
     })
 
@@ -174,14 +174,14 @@ export function DiscoverPanel({ discovery, onDone }) {
           ) : (
             <p className="hint">
               Not available here{discovery?.missing?.length ? `: set ${discovery.missing.join(", ")}` : ""}. On Cloudera AI, add an API v2 key as
-              INTELLIGENTFLOW_CAI_API_KEY to find sibling applications by themselves.
+              WEAVEFLOW_CAI_API_KEY to find sibling applications by themselves.
             </p>
           )}
           <h3>
             <Icon name="list" size={15} /> From settings
           </h3>
           <p className="hint">
-            {discovery?.seeds?.length ? `INTELLIGENTFLOW_SERVICES lists ${discovery.seeds.length} URL(s).` : "Set INTELLIGENTFLOW_SERVICES to a comma-separated list of URLs."} They are added at startup.
+            {discovery?.seeds?.length ? `WEAVEFLOW_SERVICES lists ${discovery.seeds.length} URL(s).` : "Set WEAVEFLOW_SERVICES to a comma-separated list of URLs."} They are added at startup.
           </p>
           {discovery?.seeds?.length ? (
             <button type="button" className="ghost small" disabled={Boolean(busy)} onClick={seeds}>
@@ -192,7 +192,7 @@ export function DiscoverPanel({ discovery, onDone }) {
             <Icon name="sparkle" size={15} /> Self-announcement
           </h3>
           <p className="hint">
-            {discovery?.announce ? "On. " : "Off: set INTELLIGENTFLOW_ANNOUNCE_KEY to turn it on. "}
+            {discovery?.announce ? "On. " : "Off: set WEAVEFLOW_ANNOUNCE_KEY to turn it on. "}
             Start a service with <code>&lt;APP&gt;_HUB_URL</code>, <code>&lt;APP&gt;_HUB_KEY</code> and <code>&lt;APP&gt;_PUBLIC_URL</code> and it appears here by itself.
           </p>
         </div>

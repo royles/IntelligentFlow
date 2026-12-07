@@ -16,18 +16,18 @@ from pathlib import Path
 
 
 def project_root() -> Path:
-    """The IntelligentFlow folder: beside this file, else found from the working directory."""
+    """The WeaveFlow folder: beside this file, else found from the working directory."""
     try:
         return Path(__file__).resolve().parent
     except NameError:
         pass
-    configured = os.environ.get("INTELLIGENTFLOW_ROOT", "").strip()
+    configured = (os.environ.get("WEAVEFLOW_ROOT") or os.environ.get("INTELLIGENTFLOW_ROOT") or "").strip()
     here = Path.cwd().resolve()
     for folder in ([Path(configured)] if configured else []) + [here, *here.parents]:
         if (folder / "backend" / "main.py").is_file():
             return folder
     raise SystemExit(
-        "Could not find the IntelligentFlow project. Change to the project folder first, or set INTELLIGENTFLOW_ROOT to its path."
+        "Could not find the WeaveFlow project. Change to the project folder first, or set WEAVEFLOW_ROOT to its path."
     )
 
 
@@ -61,7 +61,7 @@ def main() -> "uvicorn.Server | None":
     ensure_dependencies()
     import uvicorn
 
-    print(f"IntelligentFlow listening on http://127.0.0.1:{chosen}", flush=True)
+    print(f"WeaveFlow listening on http://127.0.0.1:{chosen}", flush=True)
     print(f"MCP endpoint http://127.0.0.1:{chosen}/mcp", flush=True)
     try:
         asyncio.get_running_loop()
@@ -71,7 +71,7 @@ def main() -> "uvicorn.Server | None":
     # A notebook already runs an event loop, and uvicorn.run would fail inside it.
     # Serve from a background thread so the cell returns and the app keeps running.
     server = uvicorn.Server(uvicorn.Config("backend.main:app", host="127.0.0.1", port=chosen, workers=1))
-    threading.Thread(target=server.run, name="intelligentflow", daemon=True).start()
+    threading.Thread(target=server.run, name="weaveflow", daemon=True).start()
     print("Running in the background. To stop it: server.should_exit = True", flush=True)
     return server
 

@@ -22,7 +22,7 @@ from dataclasses import dataclass
 
 from backend.errors import BadRequest, Forbidden
 from backend.security import store
-from backend.security.config import APP, PREFIX
+from backend.security.config import APP, LEGACY_PREFIX, PREFIX
 
 log = logging.getLogger(APP.lower())
 
@@ -47,7 +47,10 @@ _current: contextvars.ContextVar[Principal | None] = contextvars.ContextVar("pri
 
 
 def env(name: str, default: str = "") -> str:
-    return os.environ.get(f"{PREFIX}_{name}", default).strip()
+    value = os.environ.get(f"{PREFIX}_{name}")
+    if value is None:
+        value = os.environ.get(f"{LEGACY_PREFIX}_{name}", default)
+    return value.strip()
 
 
 def enabled() -> bool:

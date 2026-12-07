@@ -2,7 +2,7 @@
 
 A Flow service publishes `GET /.well-known/flow-service.json`. It is public and holds no secrets. It tells a hub, or any client, what the service offers, what it needs, and which of its own routes configure it, so services can be connected without code written for each pair.
 
-IntelligentFlow reads it when it probes a service. A service without one is matched to a built-in profile (DocFlow, ChartFlow, AgentFlow) by its MCP server name, or its capabilities are inferred from its tool names and OpenAPI routes.
+WeaveFlow reads it when it probes a service. A service without one is matched to a built-in profile (DocFlow, ChartFlow, AgentFlow) by its MCP server name, or its capabilities are inferred from its tool names and OpenAPI routes.
 
 ## Example (DocFlow)
 
@@ -90,7 +90,7 @@ A service that declares `registry.peers` accepts the list of the other services 
 PUT /api/peers
 Authorization: Bearer <admin API token>
 
-{"registry": {"name": "IntelligentFlow", "url": "https://intelligentflow.example.com"},
+{"registry": {"name": "WeaveFlow", "url": "https://weaveflow.example.com"},
  "peers": [{"name": "ChartFlow", "kind": "chartflow", "url": "https://chartflow.example.com",
             "mcp_url": "https://chartflow.example.com/mcp", "description": "…", "provides": ["chart.render"], "status": "up"}]}
 ```
@@ -109,9 +109,9 @@ Content-Type: application/json
 {"url": "https://docflow.example.com", "name": "DocFlow"}
 ```
 
-The hub refuses announcements unless `INTELLIGENTFLOW_ANNOUNCE_KEY` is set, checks the key, and registers the URL only if it answers like a Flow service. No token is sent; an admin adds one in the hub. DocFlow, ChartFlow and AgentFlow announce themselves when `<APP>_HUB_URL`, `<APP>_HUB_KEY` and `<APP>_PUBLIC_URL` are all set.
+The hub refuses announcements unless `WEAVEFLOW_ANNOUNCE_KEY` is set, checks the key, and registers the URL only if it answers like a Flow service. No token is sent; an admin adds one in the hub. DocFlow, ChartFlow and AgentFlow announce themselves when `<APP>_HUB_URL`, `<APP>_HUB_KEY` and `<APP>_PUBLIC_URL` are all set.
 
 ## The hub's own documents
 
-- `/.well-known/flow-service.json`: the hub's manifest (`kind: intelligentflow`, provides `catalog.search` and `catalog.manage`).
+- `/.well-known/flow-service.json`: the hub's manifest (`kind: weaveflow`, provides `catalog.search` and `catalog.manage`).
 - `/.well-known/flow-directory.json`: every registered service with its kind, status, capabilities and MCP URL.

@@ -29,7 +29,7 @@ const PREFETCH = {
 }
 const prefetch = (name) => PREFETCH[name]?.().catch(() => {})
 const idle = window.requestIdleCallback || ((work) => setTimeout(work, 300))
-const SIGNED_IN = "intelligentflow:signed-in"
+const SIGNED_IN = "weaveflow:signed-in"
 
 function readRoute() {
   const [hash, search = ""] = (window.location.hash.replace(/^#/, "") || "/").split("?")
@@ -61,8 +61,8 @@ export default function App() {
       .then(adopt)
       .catch(() => adopt({ auth: true, user: null }))
     const signedOut = () => adopt({ auth: true, user: null })
-    window.addEventListener("intelligentflow:signed-out", signedOut)
-    return () => window.removeEventListener("intelligentflow:signed-out", signedOut)
+    window.addEventListener("weaveflow:signed-out", signedOut)
+    return () => window.removeEventListener("weaveflow:signed-out", signedOut)
   }, [adopt])
 
   if (session === null) return null
@@ -115,7 +115,7 @@ function Workspace({ user, auth, onSignOut }) {
       <aside className="sidebar">
         <a className="brand" href="#/">
           <img className="logo" src="favicon.svg" alt="" />
-          IntelligentFlow
+          WeaveFlow
         </a>
         <form className="find" role="search" onSubmit={onSearch}>
           <Icon name="search" size={14} />

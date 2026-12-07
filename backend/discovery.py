@@ -2,13 +2,13 @@
 
 Three ways in, besides adding a URL by hand:
 
-- `INTELLIGENTFLOW_SERVICES`: a comma-separated list of base URLs, registered at startup.
+- `WEAVEFLOW_SERVICES`: a comma-separated list of base URLs, registered at startup.
 - Cloudera AI: the applications in this workspace, listed through API v2 with
-  `INTELLIGENTFLOW_CAI_API_KEY` (or `CDSW_APIV2_KEY`). Each one whose
+  `WEAVEFLOW_CAI_API_KEY` (or `CDSW_APIV2_KEY`). Each one whose
   `/.well-known/flow-service.json` or `/api/health` answers is registered.
 - Announcements: a service started with `<APP>_HUB_URL` and `<APP>_HUB_KEY` posts its
   public URL to `/api/announce`. The hub checks the key, reads the URL's manifest and
-  registers it. Announcements are refused unless `INTELLIGENTFLOW_ANNOUNCE_KEY` is set.
+  registers it. Announcements are refused unless `WEAVEFLOW_ANNOUNCE_KEY` is set.
 """
 
 import hmac
@@ -20,7 +20,7 @@ from backend.client import ServiceClient, ServiceError
 from backend.errors import BadRequest, Forbidden
 from backend.settings import cai_settings, env
 
-log = logging.getLogger("intelligentflow")
+log = logging.getLogger("weaveflow")
 
 
 def seed_urls() -> list[str]:
@@ -28,7 +28,7 @@ def seed_urls() -> list[str]:
 
 
 def register_seeds() -> list[dict]:
-    """Register every URL in INTELLIGENTFLOW_SERVICES that is not registered yet."""
+    """Register every URL in WEAVEFLOW_SERVICES that is not registered yet."""
     added = []
     for url in seed_urls():
         try:
@@ -36,7 +36,7 @@ def register_seeds() -> list[dict]:
             if services.by_url(clean) is None:
                 added.append(services.create({"base_url": clean}, source="environment"))
         except BadRequest as exc:
-            log.warning("Ignoring INTELLIGENTFLOW_SERVICES entry %r: %s", url, exc)
+            log.warning("Ignoring WEAVEFLOW_SERVICES entry %r: %s", url, exc)
     return added
 
 
@@ -62,7 +62,7 @@ def cai_status() -> dict:
     cfg = cai_settings()
     ready = bool(cfg["api_url"] and cfg["domain"] and cfg["api_key"])
     missing = [label for label, value in (("CDSW_API_URL", cfg["api_url"]), ("CDSW_DOMAIN", cfg["domain"]),
-                                          ("INTELLIGENTFLOW_CAI_API_KEY", cfg["api_key"])) if not value]
+                                          ("WEAVEFLOW_CAI_API_KEY", cfg["api_key"])) if not value]
     return {"available": ready, "domain": cfg["domain"], "project_id": cfg["project_id"], "missing": missing}
 
 
@@ -126,7 +126,7 @@ def announce(payload: dict, key: str) -> dict:
     """A service telling the hub where it is. Needs the shared announce key."""
     expected = env("ANNOUNCE_KEY")
     if not expected:
-        raise Forbidden("Announcements are turned off. Set INTELLIGENTFLOW_ANNOUNCE_KEY on the hub to accept them.")
+        raise Forbidden("Announcements are turned off. Set WEAVEFLOW_ANNOUNCE_KEY on the hub to accept them.")
     if not key or not hmac.compare_digest(key, expected):
         raise Forbidden("The announce key is wrong.")
     url = services.normalise_url(payload.get("url") or payload.get("base_url"))

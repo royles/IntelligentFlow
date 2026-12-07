@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 
-os.environ.setdefault("INTELLIGENTFLOW_DATA_DIR", tempfile.mkdtemp(prefix="intelligentflow-test-"))
+os.environ.setdefault("WEAVEFLOW_DATA_DIR", tempfile.mkdtemp(prefix="weaveflow-test-"))
 
 from backend import db, links, services
 

@@ -63,7 +63,7 @@ export default function Access({ user }) {
           <Password />
         </>
       ) : (
-        <p className="banner">Sign-in is turned off (INTELLIGENTFLOW_AUTH=off), so there are no users or tokens.</p>
+        <p className="banner">Sign-in is turned off (WEAVEFLOW_AUTH=off), so there are no users or tokens.</p>
       )}
     </main>
   )
@@ -206,13 +206,13 @@ function NewToken({ token, origin, onClose }) {
           <p className="hint">MCP client configuration:</p>
           <pre className="snippet-code">{`{
   "mcpServers": {
-    "intelligentflow": {
+    "weaveflow": {
       "url": "${origin}/mcp",
       "headers": { "Authorization": "Bearer ${token.token}" }
     }
   }
 }`}</pre>
-          <pre className="snippet-code">{`claude mcp add --transport http intelligentflow ${origin}/mcp --header "Authorization: Bearer ${token.token}"`}</pre>
+          <pre className="snippet-code">{`claude mcp add --transport http weaveflow ${origin}/mcp --header "Authorization: Bearer ${token.token}"`}</pre>
         </>
       ) : null}
       {token.audience.includes("api") ? (
@@ -363,7 +363,7 @@ function Password() {
       setMessage("Password changed. Sign in again with the new one.")
       setCurrent("")
       setNext("")
-      window.dispatchEvent(new Event("intelligentflow:signed-out"))
+      window.dispatchEvent(new Event("weaveflow:signed-out"))
     } catch (err) {
       setMessage(err.message)
     }

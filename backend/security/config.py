@@ -1,9 +1,10 @@
-"""Names and rules specific to IntelligentFlow."""
+"""Names and rules specific to WeaveFlow."""
 
 import re
 
-APP = "IntelligentFlow"
-PREFIX = "INTELLIGENTFLOW"
+APP = "WeaveFlow"
+PREFIX = "WEAVEFLOW"
+LEGACY_PREFIX = "INTELLIGENTFLOW"
 TOKEN_PREFIX = "if"
 
 # Shown on the OAuth consent page, after "wants to use ... as you."

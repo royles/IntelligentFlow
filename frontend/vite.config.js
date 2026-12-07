@@ -10,9 +10,9 @@ export default defineConfig(({ command }) => {
   if (!port) {
     throw new Error("CDSW_APP_PORT must be set to run the Vite dev or preview server.")
   }
-  const api = process.env.INTELLIGENTFLOW_API_URL
+  const api = process.env.WEAVEFLOW_API_URL
   if (!api) {
-    throw new Error("INTELLIGENTFLOW_API_URL must point at the running IntelligentFlow API, for example http://127.0.0.1:<port>.")
+    throw new Error("WEAVEFLOW_API_URL must point at the running WeaveFlow API, for example http://127.0.0.1:<port>.")
   }
   const proxy = { "/api": api, "/mcp": api, "/docs": api, "/openapi.json": api, "/oauth": api, "/.well-known": api }
   const server = { host: "127.0.0.1", port, strictPort: true, proxy }
