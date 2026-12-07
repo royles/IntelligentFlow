@@ -22,6 +22,7 @@ A profile:
 """
 
 import re
+from urllib.parse import quote
 
 SPEC = "flow-service/1"
 MANIFEST_PATH = "/.well-known/flow-service.json"
@@ -204,7 +205,7 @@ def route(spec: str, **values) -> tuple[str, str]:
     """`"PATCH /api/mcp-servers/{id}"` with values filled in, as (method, path)."""
     method, _, path = spec.partition(" ")
     for key, value in values.items():
-        path = path.replace("{" + key + "}", str(value))
+        path = path.replace("{" + key + "}", quote(str(value), safe=""))
     return method.upper(), path
 
 
