@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Background, Controls, Handle, MarkerType, Position, ReactFlow } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
-import { api } from "../api"
+import { api, paths, peek } from "../api"
 import { Capabilities, KindMark, Status } from "../components"
 
 const EDGE_COLOUR = { active: "#16a34a", expiring: "#d97706", broken: "#dc2626", drifted: "#d97706", recommended: "#94a3b8" }
@@ -40,7 +40,7 @@ function layout(topology) {
 }
 
 export default function MapPage() {
-  const [topology, setTopology] = useState(null)
+  const [topology, setTopology] = useState(() => peek(paths.topology) ?? null)
   const [error, setError] = useState("")
   const [showPlanned, setShowPlanned] = useState(true)
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { api } from "../api"
+import { api, paths, peek } from "../api"
 import { CAPABILITY_LABELS, Copy, Icon, KindMark, Status } from "../components"
 
 const TYPES = [
@@ -17,7 +17,7 @@ export default function Search({ initial }) {
   const [type, setType] = useState("")
   const [result, setResult] = useState(null)
   const [error, setError] = useState("")
-  const [capabilities, setCapabilities] = useState([])
+  const [capabilities, setCapabilities] = useState(() => peek(paths.capabilities)?.capabilities || [])
 
   useEffect(() => {
     api.capabilities().then((reply) => setCapabilities(reply.capabilities)).catch(() => {})

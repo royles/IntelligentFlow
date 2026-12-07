@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
-import { api } from "../api"
+import { api, paths, peek } from "../api"
 import { Capabilities, Icon } from "../components"
 
 const KIND = {
@@ -10,12 +10,12 @@ const KIND = {
 }
 
 export default function Recommendations({ admin, onChange }) {
-  const [data, setData] = useState(null)
+  const [explain, setExplain] = useState(false)
+  const [showDismissed, setShowDismissed] = useState(false)
+  const [data, setData] = useState(() => peek(paths.recommendations({})))
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [busy, setBusy] = useState("")
-  const [explain, setExplain] = useState(false)
-  const [showDismissed, setShowDismissed] = useState(false)
 
   const load = useCallback(() => {
     api

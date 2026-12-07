@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react"
-import { api } from "../api"
+import { api, paths, peek } from "../api"
+
+const PARAMS = { limit: 300 }
 
 export default function Activity() {
-  const [events, setEvents] = useState(null)
+  const [events, setEvents] = useState(() => peek(paths.activity(PARAMS))?.events ?? null)
   const [error, setError] = useState("")
 
   useEffect(() => {
     api
-      .activity({ limit: 300 })
+      .activity(PARAMS)
       .then((reply) => setEvents(reply.events))
       .catch((exc) => setError(exc.message))
   }, [])

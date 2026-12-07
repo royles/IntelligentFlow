@@ -13,7 +13,22 @@ import Search from "./pages/Search"
 import Service from "./pages/Service"
 import Services from "./pages/Services"
 
-const MapPage = lazy(() => import("./pages/Map"))
+const loadMap = () => import("./pages/Map")
+const MapPage = lazy(loadMap)
+
+// What each page reads first. Fetching it on hover, and once while the browser is idle,
+// means a page usually opens with data already in hand and refreshes it in the background.
+const PREFETCH = {
+  home: () => api.overview(),
+  services: () => api.listServices(),
+  map: () => Promise.all([loadMap(), api.topology()]),
+  recommendations: () => api.recommendations({}),
+  links: () => api.listLinks(false),
+  activity: () => api.activity({ limit: 300 }),
+  connect: () => api.connect(),
+}
+const prefetch = (name) => PREFETCH[name]?.().catch(() => {})
+const idle = window.requestIdleCallback || ((work) => setTimeout(work, 300))
 const SIGNED_IN = "intelligentflow:signed-in"
 
 function readRoute() {
@@ -70,6 +85,7 @@ function Workspace({ user, auth, onSignOut }) {
 
   useEffect(() => {
     refresh()
+    idle(() => Object.keys(PREFETCH).forEach(prefetch))
     const onChange = () => setRoute(readRoute())
     window.addEventListener("hashchange", onChange)
     return () => window.removeEventListener("hashchange", onChange)
@@ -112,7 +128,7 @@ function Workspace({ user, auth, onSignOut }) {
         </form>
         <nav aria-label="Main">
           {main.map(([name, hash, icon, label]) => (
-            <a key={name} href={`#/${hash}`} aria-current={route.name === name ? "page" : undefined}>
+            <a key={name} href={`#/${hash}`} aria-current={route.name === name ? "page" : undefined} onMouseEnter={() => prefetch(name)} onFocus={() => prefetch(name)}>
               <Icon name={icon} size={15} />
               <span>{label}</span>
             </a>
@@ -121,7 +137,13 @@ function Workspace({ user, auth, onSignOut }) {
         <p className="label">Services</p>
         <nav className="flow-list" aria-label="Services">
           {services.map((item) => (
-            <a key={item.id} href={`#/services/${item.id}`} aria-current={route.name === "service" && route.id === item.id ? "page" : undefined} title={item.base_url}>
+            <a
+              key={item.id}
+              href={`#/services/${item.id}`}
+              aria-current={route.name === "service" && route.id === item.id ? "page" : undefined}
+              title={item.base_url}
+              onMouseEnter={() => api.getService(item.id).catch(() => {})}
+            >
               <KindMark kind={item.kind} size={18} />
               <span>{item.name}</span>
               <i className={`dot ${item.status}`} title={item.status} />
@@ -131,7 +153,7 @@ function Workspace({ user, auth, onSignOut }) {
         </nav>
         <nav className="foot" aria-label="Settings">
           {foot.map(([name, icon, label]) => (
-            <a key={name} href={`#/${name}`} aria-current={route.name === name ? "page" : undefined}>
+            <a key={name} href={`#/${name}`} aria-current={route.name === name ? "page" : undefined} onMouseEnter={() => prefetch(name)} onFocus={() => prefetch(name)}>
               <Icon name={icon} size={15} />
               <span>{label}</span>
             </a>
