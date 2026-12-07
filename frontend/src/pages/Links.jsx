@@ -8,7 +8,16 @@ export default function Links({ admin }) {
   const [showRemoved, setShowRemoved] = useState(false)
   const [links, setLinks] = useState(() => peek(paths.links(false))?.links ?? null)
   const [error, setError] = useState("")
-  const [busy, setBusy] = useState("")
+  const [busy, setBusy] = useState(() => new Set())
+  const [notice, setNotice] = useState("")
+  const working = (key) => busy.has(key)
+  const mark = (key, on) =>
+    setBusy((prev) => {
+      const next = new Set(prev)
+      if (on) next.add(key)
+      else next.delete(key)
+      return next
+    })
 
   const load = useCallback(() => {
     api
@@ -20,16 +29,39 @@ export default function Links({ admin }) {
   useEffect(load, [load])
 
   const run = async (label, work) => {
-    setBusy(label)
+    mark(label, true)
     setError("")
+    setNotice("")
     try {
       await work()
-      load()
     } catch (exc) {
       setError(exc.message)
     } finally {
-      setBusy("")
+      mark(label, false)
+      load()
     }
+  }
+
+  const needsRepair = (links || []).filter((link) => link.status === "broken" || link.status === "drifted")
+
+  const repairAll = async () => {
+    setError("")
+    setNotice("")
+    const failed = []
+    for (const link of needsRepair) {
+      if (busy.has(`r${link.id}`)) continue
+      mark(`r${link.id}`, true)
+      try {
+        await api.repairLink(link.id)
+      } catch (exc) {
+        failed.push(`${link.consumer} / ${link.provider}: ${exc.message}`)
+      } finally {
+        mark(`r${link.id}`, false)
+        load()
+      }
+    }
+    if (failed.length) setError(`${failed.length} of ${needsRepair.length} could not be repaired. ${failed[0]}`)
+    else setNotice(`Repaired ${needsRepair.length} link(s).`)
   }
 
   return (
@@ -44,13 +76,19 @@ export default function Links({ admin }) {
             <input type="checkbox" checked={showRemoved} onChange={(event) => setShowRemoved(event.target.checked)} /> Show removed
           </label>
           {admin ? (
-            <button type="button" className="secondary" disabled={Boolean(busy)} onClick={() => run("all", api.reconcile)}>
-              <Icon name="refresh" size={14} /> {busy === "all" ? "Checking…" : "Check all"}
-            </button>
+            <>
+              <button type="button" className="secondary" disabled={working("all")} onClick={() => run("all", api.reconcile)}>
+                <Icon name="refresh" size={14} /> {working("all") ? "Checking…" : "Check all"}
+              </button>
+              <button type="button" disabled={needsRepair.length === 0 || [...busy].some((key) => key.startsWith("r"))} onClick={repairAll}>
+                <Icon name="wrench" size={14} /> {[...busy].some((key) => key.startsWith("r")) ? "Repairing…" : `Repair all${needsRepair.length ? ` (${needsRepair.length})` : ""}`}
+              </button>
+            </>
           ) : null}
         </div>
       </div>
       {error ? <p className="banner">{error}</p> : null}
+      {notice ? <p className="notice">{notice}</p> : null}
       {links && links.length === 0 ? (
         <p className="muted">
           No links yet. Apply one from <a href="#/recommendations">Recommendations</a>.
@@ -92,16 +130,16 @@ export default function Links({ admin }) {
             </div>
             {admin && link.status !== "removed" ? (
               <div className="toolbar">
-                <button type="button" className="ghost small" disabled={Boolean(busy)} onClick={() => run(`c${link.id}`, () => api.checkLink(link.id))}>
-                  {busy === `c${link.id}` ? "Checking…" : "Check"}
+                <button type="button" className="ghost small" disabled={working(`c${link.id}`)} onClick={() => run(`c${link.id}`, () => api.checkLink(link.id))}>
+                  {working(`c${link.id}`) ? "Checking…" : "Check"}
                 </button>
-                <button type="button" className="secondary small" disabled={Boolean(busy)} onClick={() => run(`r${link.id}`, () => api.repairLink(link.id))}>
-                  {busy === `r${link.id}` ? "Repairing…" : "Repair"}
+                <button type="button" className="secondary small" disabled={working(`r${link.id}`) || working("all")} onClick={() => run(`r${link.id}`, () => api.repairLink(link.id))}>
+                  {working(`r${link.id}`) ? "Repairing…" : "Repair"}
                 </button>
                 <button
                   type="button"
                   className="danger small"
-                  disabled={Boolean(busy)}
+                  disabled={working(`x${link.id}`)}
                   onClick={() => {
                     if (window.confirm("Undo this link? The hub removes what it set up on the services and revokes its token.")) run(`x${link.id}`, () => api.removeLink(link.id))
                   }}
