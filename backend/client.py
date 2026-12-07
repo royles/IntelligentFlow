@@ -18,9 +18,12 @@ MAX_TEXT = 20_000
 
 
 class ServiceError(Exception):
-    def __init__(self, message: str, status: int = 0):
+    """`status` is the HTTP status, or 0 when there was no answer; `timed_out` when the service was too slow."""
+
+    def __init__(self, message: str, status: int = 0, timed_out: bool = False):
         super().__init__(message)
         self.status = status
+        self.timed_out = timed_out
 
 
 class ServiceClient:
@@ -34,15 +37,16 @@ class ServiceClient:
     def _redact(self, text: str) -> str:
         return text.replace(self.token, "***") if self.token else text
 
-    def request(self, method: str, path: str, json_body=None, auth: bool = True, ok=(200, 201, 204)):
+    def request(self, method: str, path: str, json_body=None, auth: bool = True, ok=(200, 201, 204), timeout: float | None = None):
         headers = {"Accept": "application/json"}
         if auth and self.token:
             headers["Authorization"] = f"Bearer {self.token}"
         try:
-            with httpx.Client(timeout=request_timeout(), follow_redirects=False) as http:
+            with httpx.Client(timeout=timeout or request_timeout(), follow_redirects=False) as http:
                 reply = http.request(method, self.base_url + path, json=json_body, headers=headers)
         except httpx.HTTPError as exc:
-            raise ServiceError(self._redact(f"{self.name} could not be reached: {type(exc).__name__}: {exc}")) from None
+            raise ServiceError(self._redact(f"{self.name} could not be reached: {type(exc).__name__}: {exc}"),
+                               timed_out=isinstance(exc, httpx.TimeoutException)) from None
         if reply.status_code not in ok:
             raise ServiceError(self._redact(f"{self.name} {method} {path} answered {reply.status_code}: {_detail(reply)}"), reply.status_code)
         if reply.status_code == 204 or not reply.content:

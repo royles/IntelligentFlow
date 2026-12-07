@@ -286,9 +286,16 @@ def inspect(base_url: str, token: str = "", name: str = "") -> dict:
     return snap
 
 
+_KEPT_WHILE_DOWN = ("profile", "kind", "mcp", "resources", "models", "access", "manifest")
+
+
 def probe(service_id: str) -> dict:
     current = _row(service_id)
     snap = inspect(current["base_url"], current["credential"], current["name"])
+    previous = _snapshot(current)
+    if snap["status"] == "down" and previous.get("profile"):
+        # A service that is briefly down still offers what it did, so links and advice keep their meaning.
+        snap.update({key: previous[key] for key in _KEPT_WHILE_DOWN if key in previous})
     name = current["name"]
     if snap["profile"].get("name") and name == urlsplit(current["base_url"]).hostname:
         name = snap["profile"]["name"]

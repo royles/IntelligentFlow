@@ -6,12 +6,17 @@
   change what a service's users see.
 - `INTELLIGENTFLOW_AUTO_PEERS` (default on): tell every service that keeps a list of
   peers about the others. It shares names, URLs and capabilities only, so it is safe to do unasked.
-- `INTELLIGENTFLOW_AUTO_REPAIR` (default on): repair links that broke or whose token
-  is about to expire, by minting a new token and updating the consumer.
+- `INTELLIGENTFLOW_AUTO_REPAIR` (default on): repair MCP tool links whose token is about
+  to expire, or that broke in a way a new token or MCP server entry fixes (revoked token,
+  deleted or disabled entry, refused credentials). A link broken because one service cannot
+  reach the other is only checked again: repairing would change nothing. After a failed
+  repair the link is left alone for `REPAIR_BACKOFF` seconds. Peer lists rewrite
+  themselves on every check, so they need no repair.
 """
 
 import logging
 import threading
+import time
 
 from backend import activity, links, planner, services
 from backend.errors import BadRequest
@@ -22,6 +27,8 @@ _stop = threading.Event()
 _thread: threading.Thread | None = None
 _lock = threading.Lock()
 last_run: dict = {}
+REPAIR_BACKOFF = 1800
+_repair_failed: dict[str, float] = {}
 
 
 def auto_connect() -> bool:
@@ -44,11 +51,14 @@ def run_once() -> dict:
         repaired, connected = [], []
         if auto_repair():
             for link in checked:
-                if link["status"] in ("broken", "expiring") and link["kind"] in ("mcp_tools", "peers"):
-                    try:
-                        repaired.append(links.repair(link["id"])["id"])
-                    except BadRequest as exc:
-                        log.info("Could not repair link %s: %s", link["id"], exc)
+                if not _should_repair(link):
+                    continue
+                try:
+                    repaired.append(links.repair(link["id"])["id"])
+                    _repair_failed.pop(link["id"], None)
+                except BadRequest as exc:
+                    _repair_failed[link["id"]] = time.monotonic()
+                    log.info("Could not repair link %s: %s", link["id"], exc)
         kinds = ({"mcp_tools"} if auto_connect() else set()) | ({"peers"} if auto_peers() else set())
         if kinds:
             for rec in planner.recommendations()["recommendations"]:
@@ -66,6 +76,14 @@ def run_once() -> dict:
 
         last_run["at"] = db.now_ms()
         return dict(last_run)
+
+
+def _should_repair(link: dict) -> bool:
+    fixable = link["status"] == "expiring" or (link["status"] == "broken" and (link.get("state") or {}).get("repairable"))
+    if link["kind"] != "mcp_tools" or not fixable:
+        return False
+    failed = _repair_failed.get(link["id"])
+    return failed is None or time.monotonic() - failed > REPAIR_BACKOFF
 
 
 def _loop(interval: int) -> None:

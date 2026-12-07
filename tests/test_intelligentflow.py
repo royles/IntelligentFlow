@@ -3,6 +3,7 @@
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 os.environ["INTELLIGENTFLOW_DATA_DIR"] = tempfile.mkdtemp(prefix="intelligentflow-test-")
 os.environ["INTELLIGENTFLOW_AUTH"] = "on"
@@ -12,7 +13,7 @@ os.environ.pop("INTELLIGENTFLOW_SERVICES", None)
 
 import httpx
 
-from backend import catalog, search, services
+from backend import catalog, links, search, services
 from backend.client import call_mcp, describe_mcp
 from backend.errors import BadRequest
 from backend.security import store
@@ -128,6 +129,7 @@ class HubTests(unittest.TestCase):
                     self.assertEqual(self.admin.delete(f"/api/links/{link['id']}").status_code, 200)
 
     def tearDown(self):
+        self.agent.test_reply, self.agent.test_delay = None, 0.0
         self.remove_all_links()
 
     def test_services_are_named_and_profiled_from_their_manifests(self):
@@ -219,6 +221,59 @@ class HubTests(unittest.TestCase):
         self.assertIn(link["id"], result.json()["repaired"])
         self.assertEqual(len(self.agent.servers), 1)
         self.assertEqual(self.admin.get(f"/api/links/{link['id']}").json()["status"], "active")
+
+    def repairs_logged(self) -> int:
+        return sum(1 for event in self.admin.get("/api/activity", params={"limit": 500}).json()["events"] if event["kind"] == "link.repair")
+
+    def test_an_unreachable_provider_is_checked_again_not_repaired(self):
+        flow_link = self.admin.post("/api/links", json={"key": f"flow:bp:insight_analyst:{self.ids['agentflow']}"}).json()
+        doc_link = self.link_for("mcp_tools", self.ids["docflow"])
+        tokens = [token["id"] for token in live(self.doc)]
+        repairs = self.repairs_logged()
+        self.agent.test_reply = {"ok": False, "detail": "MCP server DocFlow did not answer within 30s (ReadTimeout)."}
+        for _ in range(2):
+            result = self.admin.post("/api/reconcile").json()
+            self.assertEqual(result["repaired"], [])
+        broken = self.admin.get(f"/api/links/{doc_link['id']}").json()
+        self.assertEqual(broken["status"], "broken")
+        self.assertFalse(broken["state"]["repairable"])
+        self.assertIn("did not answer", broken["detail"])
+        self.assertEqual([token["id"] for token in live(self.doc)], tokens)
+        self.assertEqual(self.repairs_logged(), repairs)
+        flow = self.admin.get(f"/api/links/{flow_link['id']}").json()
+        self.assertEqual(flow["status"], "broken")
+        self.assertIn("Waiting for the AgentFlow / ", flow["detail"])
+
+        self.agent.test_reply = None
+        self.admin.post("/api/reconcile")
+        statuses = {link["kind"]: link["status"] for link in self.admin.get("/api/links").json()["links"] if link["kind"] in ("flow", "mcp_tools")}
+        self.assertEqual(statuses, {"flow": "active", "mcp_tools": "active"})
+
+    def test_a_failed_repair_leaves_the_entry_with_a_working_token(self):
+        link = self.admin.post("/api/links", json={"key": self.mcp_key("chartflow")}).json()
+        (old,) = live(self.chart)
+        self.agent.test_reply = {"ok": False, "detail": "MCP server ChartFlow failed: MCPError: Server returned an error response"}
+        self.assertEqual(self.admin.post(f"/api/links/{link['id']}/repair").status_code, 400)
+        (server,) = self.agent.servers.values()
+        (current,) = live(self.chart)
+        self.assertNotEqual(current["id"], old["id"])
+        self.assertTrue(old["revoked"])
+        self.assertEqual(server["headers"]["Authorization"], f"Bearer {current['token']}")
+        after = self.admin.get(f"/api/links/{link['id']}").json()
+        self.assertEqual((after["status"], after["state"]["token_id"]), ("broken", current["id"]))
+        self.assertTrue(after["state"]["repairable"])
+
+        self.agent.test_reply = None
+        self.assertEqual(self.admin.post(f"/api/links/{link['id']}/check").json()["status"], "active")
+
+    def test_a_consumer_too_slow_to_test_is_reported_as_unreachable(self):
+        link = self.admin.post("/api/links", json={"key": self.mcp_key("docflow")}).json()
+        self.agent.test_delay = 1.5
+        with mock.patch.object(links, "_test_timeout", lambda: 0.5):
+            checked = self.admin.post(f"/api/links/{link['id']}/check").json()
+        self.assertEqual(checked["status"], "broken")
+        self.assertIn("did not finish testing DocFlow's MCP endpoint", checked["detail"])
+        self.assertFalse(checked["state"]["repairable"])
 
     def test_a_blueprint_flow_links_its_tools_first(self):
         key = f"flow:bp:insight_analyst:{self.ids['agentflow']}"

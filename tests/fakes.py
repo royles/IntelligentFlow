@@ -42,6 +42,9 @@ class FakeService:
         self.user_token = f"{kind}-user-token"
         self.tokens: dict[str, dict] = {}
         self.servers: dict[str, dict] = {}
+        # Make MCP server tests answer with this reply, or only after this many seconds.
+        self.test_reply: dict | None = None
+        self.test_delay = 0.0
         self.flows: dict[str, dict] = {}
         self.models = {
             "bedrock": {"region": "", "access_key_set": False}, "openai": {"base_url": "", "api_key_set": False},
@@ -255,6 +258,10 @@ class FakeService:
             server = fake.servers.get(server_id)
             if server is None:
                 raise HTTPException(404, "No such MCP server.")
+            if fake.test_delay:
+                time.sleep(fake.test_delay)
+            if fake.test_reply is not None:
+                return {"tools": [], "latency_ms": 1, **fake.test_reply}
             token = server["headers"].get("Authorization", "")[7:]
             try:
                 info = describe_mcp(server["url"], token)
